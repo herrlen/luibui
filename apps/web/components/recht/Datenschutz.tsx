@@ -5,15 +5,19 @@ import { KONTAKT, Rechtstext, Zeilen } from "./Rechtstext";
 export function Datenschutz() {
   const mail = <a href={`mailto:${KONTAKT}`}>{KONTAKT}</a>;
   return (
-    <Rechtstext titel="Datenschutzerklärung" stand="4. Oktober 2026">
+    <Rechtstext titel="Datenschutzerklärung" stand="12. Oktober 2026">
       <section>
         <h2>1. Verantwortlicher</h2>
         <p>
-          Studio Luy UG (haftungsbeschränkt)
+          Len Messerschmidt e.K.
+          <br />
+          Inhaber: Len Messerschmidt
           <br />
           Norderreihe 21
           <br />
           22767 Hamburg
+          <br />
+          Deutschland
           <br />
           E-Mail: {mail}
         </p>

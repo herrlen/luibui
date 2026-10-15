@@ -2592,3 +2592,16 @@ und Beleg angepasst.
 CLAUDE.md passen nicht mehr sicher zu einer UG mit USt-IdNr. — nicht geändert. Verantwortlicher nach
 § 18 Abs. 2 MStV steht weiter als Len Messerschmidt im Impressum. `LICENSE` nennt Len Messerschmidt als
 Rechteinhaber. Bereits ausgestellte Belege zeigen beim Aufruf jetzt den neuen Betreiber.
+
+## 2026-10-15 – Betreiber ist Len Messerschmidt e.K.
+
+Lens Entscheidung: kein Studio Luy mehr, in keinem Projekt. Die Umstellung vom 2026-10-04 war nie
+ausgerollt (live stand noch „Len Messerschmidt, keine Eintragung im Handelsregister“). Impressum jetzt:
+Len Messerschmidt e.K., Inhaber Len Messerschmidt, Norderreihe 21, 22767 Hamburg, AG Hamburg HRA 131627,
+USt-IdNr. DE349346603, verantwortlich nach § 18 Abs. 2 MStV Len Messerschmidt. Kein Hinweis auf die
+EU-OS-Plattform mehr (seit 2025-07-20 eingestellt). Datenschutzerklärung, Nutzungsbedingungen und
+Widerrufsbelehrung nennen Len Messerschmidt e.K., Stand jeweils 15. Oktober 2026. Belege ab 2026-10-15
+nennen „Len Messerschmidt e.K.“, ältere behalten „Len Messerschmidt“.
+
+**Offen (Len):** Ob § 19 UStG (Kleinunternehmer) für das e.K. weiter gilt, ist nicht geklärt. Die Hinweise
+in Impressum, Nutzungsbedingungen, Aufladen und Beleg bleiben unverändert wie bisher live.

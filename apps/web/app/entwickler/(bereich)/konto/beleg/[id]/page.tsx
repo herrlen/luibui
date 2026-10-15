@@ -9,11 +9,12 @@ import type { Beleg } from "@/lib/types";
 export const metadata = { title: "Beleg – luibui" };
 export const dynamic = "force-dynamic";
 
-// Seller of record changed on 2026-10-04 (Berlin time). A receipt keeps the seller that issued it.
-const UG_AB = Date.parse("2026-10-04T00:00:00+02:00");
+// Seller of record is named as the registered e.K. from 2026-10-15 (Berlin time); the operator
+// switch of 2026-10-04 was never deployed. A receipt keeps the seller name it was issued under.
+const EK_AB = Date.parse("2026-10-15T00:00:00+02:00");
 
 function aussteller(datum: string): string {
-  return Date.parse(datum) < UG_AB ? "Len Messerschmidt" : "Studio Luy UG (haftungsbeschränkt)";
+  return Date.parse(datum) < EK_AB ? "Len Messerschmidt" : "Len Messerschmidt e.K.";
 }
 
 function euro(cent: number): string {

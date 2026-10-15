@@ -2,18 +2,19 @@ import { KONTAKT, Rechtstext } from "./Rechtstext";
 
 export function Impressum() {
   return (
-    <Rechtstext titel="Impressum" stand="4. Oktober 2026">
+    <Rechtstext titel="Impressum" stand="15. Oktober 2026">
       <section>
         <h2>Angaben gemäß § 5 DDG</h2>
         <p>
-          Studio Luy UG (haftungsbeschränkt)
+          Len Messerschmidt e.K.
           <br />
           Norderreihe 21
           <br />
           22767 Hamburg
           <br />
-          Vertretungsberechtigte Geschäftsführerin: Keren Suh
+          Deutschland
         </p>
+        <p>Inhaber: Len Messerschmidt</p>
       </section>
       <section>
         <h2>Kontakt</h2>
@@ -31,33 +32,25 @@ export function Impressum() {
         <p>
           Registergericht: Amtsgericht Hamburg
           <br />
-          Registernummer: HRB 195975
+          Registernummer: HRA 131627
         </p>
       </section>
       <section>
-        <h2>Umsatzsteuer-Identifikationsnummer</h2>
-        <p>
-          Umsatzsteuer-Identifikationsnummer gemäß § 27 a Umsatzsteuergesetz:
-          <br />
-          DE459298622
-        </p>
+        <h2>Umsatzsteuer</h2>
+        <p>USt-IdNr. gemäß § 27a UStG: DE349346603</p>
+        <p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).</p>
       </section>
       <section>
         <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
-        <p>Keren Suh, Anschrift wie oben.</p>
+        <p>Len Messerschmidt, Anschrift wie oben.</p>
       </section>
+      {/* No EU-OS-platform notice: the platform was shut down on 2025-07-20 (Regulation (EU) 524/2013
+          repealed); a link to it can be misleading. Do not re-add. */}
       <section>
-        <h2>EU-Streitschlichtung</h2>
+        <h2>Verbraucherstreitbeilegung</h2>
         <p>
-          Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit:{" "}
-          <a href="https://ec.europa.eu/consumers/odr/">https://ec.europa.eu/consumers/odr/</a>.
-        </p>
-      </section>
-      <section>
-        <h2>Verbraucherstreitbeilegung / Universalschlichtungsstelle</h2>
-        <p>
-          Zur Teilnahme an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle sind wir nicht
-          verpflichtet und nicht bereit.
+          Wir sind nicht verpflichtet und nicht bereit, an einem Streitbeilegungsverfahren vor einer
+          Verbraucherschlichtungsstelle teilzunehmen (§ 36 VSBG).
         </p>
       </section>
       <section>

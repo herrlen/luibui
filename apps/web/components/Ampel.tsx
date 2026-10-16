@@ -1,4 +1,5 @@
-import { AMPEL_TEXT } from "@/lib/format";
+import { LABELS } from "@/lib/format";
+import type { Sprache } from "@/lib/i18n/sprache";
 
 // The traffic light never relies on colour alone (ENTWICKLERREGELN A5/F6): word and shape always.
 const STIL: Record<string, string> = {
@@ -10,7 +11,7 @@ const STIL: Record<string, string> = {
 };
 const FORM: Record<string, string> = { gruen: "●", gelb: "▲", rot: "■", gesperrt: "✕", nicht_bewertet: "○" };
 
-export function Ampel({ wert, gross = false }: { wert: string; gross?: boolean }) {
+export function Ampel({ wert, gross = false, sprache = "de" }: { wert: string; gross?: boolean; sprache?: Sprache }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full font-semibold ${STIL[wert] ?? STIL.nicht_bewertet} ${
@@ -18,7 +19,7 @@ export function Ampel({ wert, gross = false }: { wert: string; gross?: boolean }
       }`}
     >
       <span aria-hidden="true">{FORM[wert] ?? "○"}</span>
-      {AMPEL_TEXT[wert] ?? wert}
+      {LABELS[sprache].ampel[wert] ?? wert}
     </span>
   );
 }

@@ -1,8 +1,10 @@
 "use client";
 
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
 
 export function Abmelden() {
+  const en = useSprache() === "en";
   return (
     <button
       type="button"
@@ -12,7 +14,7 @@ export function Abmelden() {
         window.location.assign("/anmelden");
       }}
     >
-      Abmelden
+      {en ? "Log out" : "Abmelden"}
     </button>
   );
 }

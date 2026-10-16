@@ -140,3 +140,31 @@ describe("Abdeckung", () => {
     expect(mit).toContain("DSGVO: Endpunkte");
   });
 });
+
+describe("ReportView in English (I18N-1)", () => {
+  it("translates the frame and keeps the quick scan's 'without warranty'", () => {
+    const b: Bericht = { ...beispielbericht(), scan_art: "schnell" };
+    const html = renderToStaticMarkup(<ReportView bericht={b} showDsgvo={false} sprache="en" />);
+    expect(html).toContain("without warranty");
+    expect(html).toContain("Blocked");
+    expect(html).toContain("Score");
+    expect(html).not.toMatch(/\bsafe\b/i);
+  });
+
+  it("says 'No known findings, checked on …' for green, never 'safe'", () => {
+    const b = beispielbericht();
+    const gruen: Bericht = { ...b, ampeln: { ...b.ampeln, gesamt: "gruen", sicherheit: "gruen" }, befunde: [] };
+    const html = renderToStaticMarkup(<ReportView bericht={gruen} sprache="en" />);
+    expect(html).toContain("No known findings, checked on");
+    expect(html).not.toMatch(/\bsafe\b/i);
+  });
+
+  it("still shows evidence as text and marks engine texts as German", () => {
+    const b = beispielbericht();
+    const boese = { ...b.befunde[0], beleg: '<script>alert("x")</script>' };
+    const html = renderToStaticMarkup(<ReportView bericht={{ ...b, befunde: [boese] }} sprache="en" />);
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("in German");
+  });
+});

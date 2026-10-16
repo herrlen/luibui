@@ -3,10 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { Brotkrumen } from "@/components/app/Brotkrumen";
 import { Drucken } from "@/components/app/Drucken";
 import { datumZeit } from "@/lib/format";
+import { aktuelleSprache, seitenTitel } from "@/lib/i18n/server";
 import { apiGet } from "@/lib/server-api";
 import type { Beleg } from "@/lib/types";
 
-export const metadata = { title: "Beleg – luibui" };
+export const generateMetadata = () => seitenTitel("Beleg", "Receipt");
 export const dynamic = "force-dynamic";
 
 // Seller of record is named as the registered e.K. from 2026-10-15 (Berlin time); the operator
@@ -30,10 +31,22 @@ export default async function BelegSeite({ params }: { params: Promise<{ id: str
   }
   const d = b.data;
   const nummer = `LB-${String(d.belegnummer).padStart(6, "0")}`;
+  const sprache = await aktuelleSprache();
+  const en = sprache === "en";
   return (
     <div className="flex flex-col gap-4">
-      <Brotkrumen pfad={[{ text: "Übersicht", href: "/" }, { text: "Konto", href: "/konto" }, { text: `Beleg ${nummer}` }]} />
-    <article className="flex max-w-2xl flex-col gap-6 rounded-[14px] border border-linie bg-surface p-8 print:border-0 print:p-0">
+      <Brotkrumen
+        pfad={[
+          { text: en ? "Overview" : "Übersicht", href: "/" },
+          { text: en ? "Account" : "Konto", href: "/konto" },
+          { text: `${en ? "Receipt" : "Beleg"} ${nummer}` },
+        ]}
+        sprache={sprache}
+      />
+      {en ? (
+        <p className="text-sm text-muted print:hidden">Receipts are issued in German, as German tax law expects.</p>
+      ) : null}
+    <article lang={en ? "de" : undefined} className="flex max-w-2xl flex-col gap-6 rounded-[14px] border border-linie bg-surface p-8 print:border-0 print:p-0">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="text-sm leading-[1.6]">
           <p className="font-display text-2xl font-bold">luibui</p>

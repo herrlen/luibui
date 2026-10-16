@@ -3,6 +3,31 @@
 import { useState } from "react";
 
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
+
+const TEXT = zweisprachig({
+  de: {
+    titel: "Bericht teilen",
+    text: "Wer den Link hat, sieht diesen Bericht ohne Anmeldung, aber nichts aus deinem Konto. Ein neuer Link macht den alten ungültig.",
+    nurJetzt: "Der Link wird nur jetzt angezeigt:",
+    kopieren: "Link kopieren",
+    geteilt: "Dieser Bericht ist per Link geteilt.",
+    neu: "Neuen Link erzeugen",
+    erzeugen: "Link zum Teilen erzeugen",
+    beenden: "Teilen beenden",
+  },
+  en: {
+    titel: "Share report",
+    text: "Anyone with the link can see this report without logging in, but nothing from your account. A new link invalidates the old one.",
+    nurJetzt: "The link is shown only now:",
+    kopieren: "Copy link",
+    geteilt: "This report is shared by link.",
+    neu: "Create new link",
+    erzeugen: "Create link for sharing",
+    beenden: "Stop sharing",
+  },
+});
 
 import { Kopieren } from "../Kopieren";
 import { Meldung } from "./Formular";
@@ -12,6 +37,7 @@ const KNOPF =
 
 /** Share a finished report by link (S2-12). The link is shown once; luibui keeps only its hash. */
 export function Teilen({ scanId, geteilt }: { scanId: string; geteilt: boolean }) {
+  const t = TEXT[useSprache()];
   const [aktiv, setAktiv] = useState(geteilt);
   const [link, setLink] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -41,31 +67,30 @@ export function Teilen({ scanId, geteilt }: { scanId: string; geteilt: boolean }
   return (
     <section aria-labelledby="teilen" className="flex flex-col gap-3 rounded-[14px] border border-linie bg-surface p-5">
       <h2 id="teilen" className="font-display text-lg font-bold">
-        Bericht teilen
+        {t.titel}
       </h2>
       <p className="text-sm text-muted">
-        Wer den Link hat, sieht diesen Bericht ohne Anmeldung, aber nichts aus deinem Konto. Ein neuer Link macht den
-        alten ungültig.
+        {t.text}
       </p>
       {link ? (
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold">Der Link wird nur jetzt angezeigt:</p>
+          <p className="text-sm font-semibold">{t.nurJetzt}</p>
           <div className="flex flex-wrap items-center gap-2">
             <code className="break-all rounded-lg bg-grund px-3 py-2 font-mono text-xs">{link}</code>
-            <Kopieren text={link} label="Link kopieren" />
+            <Kopieren text={link} label={t.kopieren} />
           </div>
         </div>
       ) : aktiv ? (
-        <p className="text-sm">Dieser Bericht ist per Link geteilt.</p>
+        <p className="text-sm">{t.geteilt}</p>
       ) : null}
       <Meldung text={fehler} />
       <div className="flex flex-wrap gap-3">
         <button type="button" className={KNOPF} disabled={laeuft} onClick={() => void erzeugen()}>
-          {aktiv ? "Neuen Link erzeugen" : "Link zum Teilen erzeugen"}
+          {aktiv ? t.neu : t.erzeugen}
         </button>
         {aktiv ? (
           <button type="button" className={KNOPF} disabled={laeuft} onClick={() => void beenden()}>
-            Teilen beenden
+            {t.beenden}
           </button>
         ) : null}
       </div>

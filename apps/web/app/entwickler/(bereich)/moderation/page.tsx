@@ -3,14 +3,43 @@ import { notFound, redirect } from "next/navigation";
 
 import { Brotkrumen } from "@/components/app/Brotkrumen";
 import { SCHWERE_STIL } from "@/lib/schwere";
-import { datumZeit, MODERATION_TEXT, SCHWERE_TEXT } from "@/lib/format";
+import { datumZeit, LABELS } from "@/lib/format";
+import { aktuelleSprache, seitenTitel } from "@/lib/i18n/server";
+import { type Sprache, zweisprachig } from "@/lib/i18n/sprache";
 import { apiGet } from "@/lib/server-api";
 import type { Einspruch } from "@/lib/types";
 
-export const metadata = { title: "Moderation – luibui" };
+export const generateMetadata = () => seitenTitel("Moderation", "Moderation");
+
+const TEXT = zweisprachig({
+  de: {
+    uebersicht: "Übersicht",
+    moderation: "Moderation",
+    titel: "Einsprüche",
+    text: "Befunde, die Autoren als Fehlalarm bestreiten. Beleg und Erklärung stehen erst in der Einzelansicht; jedes Öffnen und jede Entscheidung wird im Audit-Log festgehalten.",
+    offen: "Offen",
+    keineOffenen: "Keine offenen Einsprüche.",
+    entschieden: "Entschieden",
+    nichts: "Noch nichts entschieden.",
+    eingereicht: (wann: string) => `eingereicht ${wann}`,
+  },
+  en: {
+    uebersicht: "Overview",
+    moderation: "Moderation",
+    titel: "Disputes",
+    text: "Findings that authors dispute as false alarms. Evidence and explanation appear only in the detail view; every opening and every decision is recorded in the audit log.",
+    offen: "Open",
+    keineOffenen: "No open disputes.",
+    entschieden: "Decided",
+    nichts: "Nothing decided yet.",
+    eingereicht: (wann: string) => `submitted ${wann}`,
+  },
+});
+
 export const dynamic = "force-dynamic";
 
-function Liste({ einsprueche, leer }: { einsprueche: Einspruch[]; leer: string }) {
+function Liste({ einsprueche, leer, sprache }: { einsprueche: Einspruch[]; leer: string; sprache: Sprache }) {
+  const l = LABELS[sprache];
   if (!einsprueche.length) return <p className="text-sm text-muted">{leer}</p>;
   return (
     <ul className="flex flex-col gap-2">
@@ -22,14 +51,16 @@ function Liste({ einsprueche, leer }: { einsprueche: Einspruch[]; leer: string }
           >
             {e.schwere ? (
               <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${SCHWERE_STIL[e.schwere]}`}>
-                {SCHWERE_TEXT[e.schwere]}
+                {l.schwere[e.schwere]}
               </span>
             ) : null}
-            <span className="min-w-0 flex-1 font-semibold">{e.titel}</span>
+            <span lang={sprache === "de" ? undefined : "de"} className="min-w-0 flex-1 font-semibold">
+              {e.titel}
+            </span>
             <span className="font-mono text-xs text-muted">{e.rule_id}</span>
             <span className="w-full text-sm text-muted">
-              {e.projekt} · eingereicht {datumZeit(e.eingereicht_am)}
-              {e.moderation ? ` · ${MODERATION_TEXT[e.moderation]}` : ""}
+              {e.projekt} · {TEXT[sprache].eingereicht(datumZeit(e.eingereicht_am, sprache))}
+              {e.moderation ? ` · ${l.moderation[e.moderation]}` : ""}
             </span>
           </Link>
         </li>
@@ -43,22 +74,23 @@ export default async function Moderation() {
   const offen = await apiGet<Einspruch[]>("/api/v1/moderation/einsprueche");
   if (!offen.ok && offen.status === 401) redirect("/anmelden");
   if (!offen.ok) notFound();
+  const sprache = await aktuelleSprache();
+  const t = TEXT[sprache];
   const entschieden = await apiGet<Einspruch[]>("/api/v1/moderation/einsprueche?entschieden=true");
   return (
     <div className="flex flex-col gap-6">
-      <Brotkrumen pfad={[{ text: "Übersicht", href: "/" }, { text: "Moderation" }]} />
-      <h1 className="font-display text-3xl font-bold">Einsprüche</h1>
+      <Brotkrumen pfad={[{ text: t.uebersicht, href: "/" }, { text: t.moderation }]} sprache={sprache} />
+      <h1 className="font-display text-3xl font-bold">{t.titel}</h1>
       <p className="text-sm text-muted">
-        Befunde, die Autoren als Fehlalarm bestreiten. Beleg und Erklärung stehen erst in der Einzelansicht; jedes Öffnen
-        und jede Entscheidung wird im Audit-Log festgehalten.
+        {t.text}
       </p>
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-xl font-bold">Offen</h2>
-        <Liste einsprueche={offen.data} leer="Keine offenen Einsprüche." />
+        <h2 className="font-display text-xl font-bold">{t.offen}</h2>
+        <Liste einsprueche={offen.data} leer={t.keineOffenen} sprache={sprache} />
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-xl font-bold">Entschieden</h2>
-        <Liste einsprueche={entschieden.ok ? entschieden.data : []} leer="Noch nichts entschieden." />
+        <h2 className="font-display text-xl font-bold">{t.entschieden}</h2>
+        <Liste einsprueche={entschieden.ok ? entschieden.data : []} leer={t.nichts} sprache={sprache} />
       </section>
     </div>
   );

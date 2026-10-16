@@ -5,17 +5,39 @@ import { useState } from "react";
 
 import { Feld, Knopf, Meldung } from "@/components/app/Formular";
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
+
+const TEXT = zweisprachig({
+  de: {
+    fertig: "Dein neues Passwort gilt. Du bist auf allen Geräten abgemeldet.",
+    anmelden: "Anmelden",
+    ungleich: "Die beiden Passwörter stimmen nicht überein.",
+    neu: "Neues Passwort (mindestens 12 Zeichen)",
+    wiederholen: "Wiederholen",
+    speichern: "Passwort speichern",
+  },
+  en: {
+    fertig: "Your new password is in effect. You have been logged out on all devices.",
+    anmelden: "Log in",
+    ungleich: "The two passwords do not match.",
+    neu: "New password (at least 12 characters)",
+    wiederholen: "Repeat",
+    speichern: "Save password",
+  },
+});
 
 export function PasswortNeu({ token }: { token: string }) {
+  const t = TEXT[useSprache()];
   const [fertig, setFertig] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   if (fertig)
     return (
       <div role="status" className="flex flex-col gap-3">
-        <p>Dein neues Passwort gilt. Du bist auf allen Geräten abgemeldet.</p>
+        <p>{t.fertig}</p>
         <Link href="/anmelden" className="inline-flex h-12 w-fit items-center rounded-[10px] bg-petrol px-[22px] font-semibold text-white">
-          Anmelden
+          {t.anmelden}
         </Link>
       </div>
     );
@@ -26,7 +48,7 @@ export function PasswortNeu({ token }: { token: string }) {
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        if (f.get("passwort") !== f.get("wiederholung")) return setFehler("Die beiden Passwörter stimmen nicht überein.");
+        if (f.get("passwort") !== f.get("wiederholung")) return setFehler(t.ungleich);
         setLaeuft(true);
         const r = await senden("/auth/passwort-neu", "POST", { token, passwort: f.get("passwort") });
         setLaeuft(false);
@@ -34,10 +56,10 @@ export function PasswortNeu({ token }: { token: string }) {
         else setFehler(r.fehler.text);
       }}
     >
-      <Feld label="Neues Passwort (mindestens 12 Zeichen)" name="passwort" type="password" autoComplete="new-password" minLength={12} required />
-      <Feld label="Wiederholen" name="wiederholung" type="password" autoComplete="new-password" minLength={12} required />
+      <Feld label={t.neu} name="passwort" type="password" autoComplete="new-password" minLength={12} required />
+      <Feld label={t.wiederholen} name="wiederholung" type="password" autoComplete="new-password" minLength={12} required />
       <Meldung text={fehler} />
-      <Knopf disabled={laeuft}>Passwort speichern</Knopf>
+      <Knopf disabled={laeuft}>{t.speichern}</Knopf>
     </form>
   );
 }

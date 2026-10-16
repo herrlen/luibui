@@ -3,8 +3,24 @@
 import { useEffect, useState } from "react";
 
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
+
+const TEXT = zweisprachig({
+  de: {
+    laeuft: "Wird bestätigt …",
+    ok: "Danke, deine E-Mail-Adresse ist bestätigt. Du hast ein Projekt und drei Prüfungen gratis.",
+    weiter: "Zur Übersicht",
+  },
+  en: {
+    laeuft: "Confirming …",
+    ok: "Thank you, your email address is confirmed. You have one project and three checks for free.",
+    weiter: "Go to overview",
+  },
+});
 
 export function Bestaetigen({ token }: { token: string }) {
+  const t = TEXT[useSprache()];
   const [stand, setStand] = useState<"laeuft" | "ok" | "fehler">("laeuft");
   const [text, setText] = useState("");
   useEffect(() => {
@@ -17,7 +33,7 @@ export function Bestaetigen({ token }: { token: string }) {
       }
     })();
   }, [token]);
-  if (stand === "laeuft") return <p aria-live="polite">Wird bestätigt …</p>;
+  if (stand === "laeuft") return <p aria-live="polite">{t.laeuft}</p>;
   if (stand === "fehler")
     return (
       <p role="alert" className="rounded-lg bg-rot-bg px-4 py-3 text-rot">
@@ -26,9 +42,9 @@ export function Bestaetigen({ token }: { token: string }) {
     );
   return (
     <div className="flex flex-col gap-4" role="status">
-      <p className="text-lg">Danke, deine E-Mail-Adresse ist bestätigt. Du hast ein Projekt und drei Prüfungen gratis.</p>
+      <p className="text-lg">{t.ok}</p>
       <a href="/" className="inline-flex h-12 w-fit items-center rounded-[10px] bg-petrol px-[22px] font-semibold text-white">
-        Zur Übersicht
+        {t.weiter}
       </a>
     </div>
   );

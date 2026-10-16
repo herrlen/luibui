@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { AMPEL_TEXT, datum, datumZeit } from "@/lib/format";
+import { datum, datumZeit, LABELS } from "@/lib/format";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
 import type { VerlaufPunkt } from "@/lib/types";
 
 // History of a project (S3-5): grade over time (line) and findings per check (stacked bars), one
@@ -11,11 +13,38 @@ import type { VerlaufPunkt } from "@/lib/types";
 // = critical (ordinal, validated with the dataviz checker); N and I share the lightest step.
 // Every value is also in the table below. Only numbers, dates and fixed labels, no package text.
 const STUFEN = [
-  { key: "K", text: "Kritisch", farbe: "#5c1a13" },
-  { key: "H", text: "Hoch", farbe: "#a3261b" },
-  { key: "M", text: "Mittel", farbe: "#d4604d" },
-  { key: "NI", text: "Niedrig/Info", farbe: "#e0958a" },
+  { key: "K", farbe: "#5c1a13" },
+  { key: "H", farbe: "#a3261b" },
+  { key: "M", farbe: "#d4604d" },
+  { key: "NI", farbe: "#e0958a" },
 ] as const;
+
+const TEXT = zweisprachig({
+  de: {
+    stufen: { K: "Kritisch", H: "Hoch", M: "Mittel", NI: "Niedrig/Info" } as Record<string, string>,
+    treffer: (wann: string, note: string, n: number) => `Prüfung vom ${wann}: Note ${note}, ${n} Befunde`,
+    noteAchse: "Note (0–100)",
+    noteJe: "Note je Prüfung",
+    befundeJe: "Befunde je Prüfung",
+    befundeSchwere: "Befunde je Prüfung nach Schwere",
+    note: "Note",
+    tabelle: "Als Tabelle",
+    pruefung: "Prüfung",
+    ampel: "Ampel",
+  },
+  en: {
+    stufen: { K: "Critical", H: "High", M: "Medium", NI: "Low/Info" },
+    treffer: (wann: string, note: string, n: number) => `Check of ${wann}: score ${note}, ${n} findings`,
+    noteAchse: "Score (0–100)",
+    noteJe: "Score per check",
+    befundeJe: "Findings per check",
+    befundeSchwere: "Findings per check by severity",
+    note: "Score",
+    tabelle: "As a table",
+    pruefung: "Check",
+    ampel: "Traffic light",
+  },
+});
 
 const B = 640; // viewBox width
 const LINKS = 36;
@@ -34,6 +63,9 @@ function summe(p: VerlaufPunkt): number {
 }
 
 export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
+  const sprache = useSprache();
+  const t = TEXT[sprache];
+  const ampelText = LABELS[sprache].ampel;
   const [aktiv, setAktiv] = useState<number | null>(null);
   const n = punkte.length;
   const breite = B - LINKS - RECHTS;
@@ -62,7 +94,7 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
         fill="transparent"
         tabIndex={0}
         role="button"
-        aria-label={`Prüfung vom ${datumZeit(pt.created_at)}: Note ${pt.note ?? "–"}, ${summe(pt)} Befunde`}
+        aria-label={t.treffer(datumZeit(pt.created_at, sprache), String(pt.note ?? "–"), summe(pt))}
         onPointerEnter={() => setAktiv(i)}
         onFocus={() => setAktiv(i)}
         onBlur={() => setAktiv(null)}
@@ -73,13 +105,13 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
     <div className="flex flex-col gap-4">
       <div className="relative" onPointerLeave={() => setAktiv(null)}>
         <figure className="m-0">
-          <figcaption className="text-sm font-semibold">Note (0–100)</figcaption>
-          <svg viewBox={`0 0 ${B} ${NOTE_H}`} className="mt-1 w-full" role="img" aria-label="Note je Prüfung">
-            {[0, 50, 100].map((t) => (
-              <g key={t}>
-                <line x1={LINKS} x2={B - RECHTS} y1={yNote(t)} y2={yNote(t)} stroke="#e2ded3" strokeWidth={1} />
-                <text x={LINKS - 6} y={yNote(t) + 4} textAnchor="end" fontSize={11} fill="#5a5f6a">
-                  {t}
+          <figcaption className="text-sm font-semibold">{t.noteAchse}</figcaption>
+          <svg viewBox={`0 0 ${B} ${NOTE_H}`} className="mt-1 w-full" role="img" aria-label={t.noteJe}>
+            {[0, 50, 100].map((wert) => (
+              <g key={wert}>
+                <line x1={LINKS} x2={B - RECHTS} y1={yNote(wert)} y2={yNote(wert)} stroke="#e2ded3" strokeWidth={1} />
+                <text x={LINKS - 6} y={yNote(wert) + 4} textAnchor="end" fontSize={11} fill="#5a5f6a">
+                  {wert}
                 </text>
               </g>
             ))}
@@ -101,11 +133,11 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
               ),
             )}
             <text x={LINKS} y={NOTE_H - 6} fontSize={11} fill="#5a5f6a">
-              {datum(punkte[0].created_at)}
+              {datum(punkte[0].created_at, sprache)}
             </text>
             {n > 1 ? (
               <text x={B - RECHTS} y={NOTE_H - 6} textAnchor="end" fontSize={11} fill="#5a5f6a">
-                {datum(punkte[n - 1].created_at)}
+                {datum(punkte[n - 1].created_at, sprache)}
               </text>
             ) : null}
             {treffer(NOTE_H)}
@@ -113,17 +145,17 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
         </figure>
         <figure className="m-0 mt-2">
           <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <span className="font-semibold">Befunde je Prüfung</span>
+            <span className="font-semibold">{t.befundeJe}</span>
             {STUFEN.map((s) => (
               <span key={s.key} className="inline-flex items-center gap-1.5 text-xs text-ink-2">
                 <svg width="10" height="10" aria-hidden="true">
                   <rect width="10" height="10" rx="2" fill={s.farbe} />
                 </svg>
-                {s.text}
+                {t.stufen[s.key]}
               </span>
             ))}
           </figcaption>
-          <svg viewBox={`0 0 ${B} ${BALKEN_H}`} className="mt-1 w-full" role="img" aria-label="Befunde je Prüfung nach Schwere">
+          <svg viewBox={`0 0 ${B} ${BALKEN_H}`} className="mt-1 w-full" role="img" aria-label={t.befundeSchwere}>
             <line
               x1={LINKS}
               x2={B - RECHTS}
@@ -171,10 +203,12 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
             className="pointer-events-none absolute top-6 z-10 w-56 rounded-lg border border-linie bg-surface p-3 text-sm shadow-md"
             style={{ left: `clamp(0px, calc(${(x(aktiv!) / B) * 100}% - 7rem), calc(100% - 14rem))` }}
           >
-            <p className="text-xs text-muted">{datumZeit(p.created_at)}</p>
+            <p className="text-xs text-muted">{datumZeit(p.created_at, sprache)}</p>
             <p className="mt-1">
               <span className="font-display text-xl font-bold">{p.note ?? "–"}</span>{" "}
-              <span className="text-muted">Note · {p.ampel_gesamt ? AMPEL_TEXT[p.ampel_gesamt] : "–"}</span>
+              <span className="text-muted">
+                {t.note} · {p.ampel_gesamt ? ampelText[p.ampel_gesamt] : "–"}
+              </span>
             </p>
             <ul className="mt-2 flex flex-col gap-0.5">
               {STUFEN.map((s) => (
@@ -183,7 +217,7 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
                     <rect width="12" height="4" rx="2" fill={s.farbe} />
                   </svg>
                   <span className="font-semibold">{anzahl(p, s.key)}</span>
-                  <span className="text-muted">{s.text}</span>
+                  <span className="text-muted">{t.stufen[s.key]}</span>
                 </li>
               ))}
             </ul>
@@ -191,17 +225,23 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
         ) : null}
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted hover:text-ink">Als Tabelle</summary>
+        <summary className="cursor-pointer text-muted hover:text-ink">{t.tabelle}</summary>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left">
             <thead className="text-xs text-muted">
               <tr>
-                <th className="py-1 pr-4 font-medium">Prüfung</th>
-                <th className="py-1 pr-4 font-medium">Note</th>
-                <th className="py-1 pr-4 font-medium">Ampel</th>
+                <th scope="col" className="py-1 pr-4 font-medium">
+                  {t.pruefung}
+                </th>
+                <th scope="col" className="py-1 pr-4 font-medium">
+                  {t.note}
+                </th>
+                <th scope="col" className="py-1 pr-4 font-medium">
+                  {t.ampel}
+                </th>
                 {STUFEN.map((s) => (
-                  <th key={s.key} className="py-1 pr-4 font-medium">
-                    {s.text}
+                  <th key={s.key} scope="col" className="py-1 pr-4 font-medium">
+                    {t.stufen[s.key]}
                   </th>
                 ))}
               </tr>
@@ -211,11 +251,11 @@ export function Verlauf({ punkte }: { punkte: VerlaufPunkt[] }) {
                 <tr key={pt.scan_id} className="border-t border-linie">
                   <td className="py-1 pr-4">
                     <Link href={`/pruefungen/${pt.scan_id}`} className="hover:text-petrol">
-                      {datumZeit(pt.created_at)}
+                      {datumZeit(pt.created_at, sprache)}
                     </Link>
                   </td>
                   <td className="py-1 pr-4">{pt.note ?? "–"}</td>
-                  <td className="py-1 pr-4">{pt.ampel_gesamt ? AMPEL_TEXT[pt.ampel_gesamt] : "–"}</td>
+                  <td className="py-1 pr-4">{pt.ampel_gesamt ? ampelText[pt.ampel_gesamt] : "–"}</td>
                   {STUFEN.map((s) => (
                     <td key={s.key} className="py-1 pr-4">
                       {anzahl(pt, s.key)}

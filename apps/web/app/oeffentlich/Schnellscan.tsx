@@ -4,11 +4,55 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
 
 const MAX_DATEI = 2 * 1024 * 1024;
 
+const TEXT = zweisprachig({
+  de: {
+    keineDatei: "Bitte eine Datei auswählen.",
+    zuGross: "Der Schnellscan nimmt eine Datei bis 2 MB. Größere Pakete prüfst du im Entwicklerbereich.",
+    titel: "Schnellscan",
+    wasPruefen: "Was prüfen?",
+    datei: "Eine Datei oder ein ZIP bis 2 MB",
+    git: "Öffentliches Repository",
+    gitLabel: "Adresse des öffentlichen Repositorys",
+    gitPlatzhalter: "https://github.com/besitzer/skill",
+    dateiLabel: "Datei oder ZIP bis 2 MB",
+    klont: "Wird geklont …",
+    prueft: "Wird geprüft …",
+    pruefen: "Prüfen",
+    gitHinweis: "GitHub, Codeberg oder GitLab.",
+    zipHinweis: "Ein ZIP wird wie ein Paket entpackt und geprüft.",
+    umfangVor: "Eingeschränkter Umfang, ",
+    ohneGewaehr: "ohne Gewähr",
+    umfangNach: ". Gespeichert wird nur der Bericht, 7 Tage lang. Nichts aus dem Paket wird ausgeführt.",
+  },
+  en: {
+    keineDatei: "Please choose a file.",
+    zuGross: "The quick scan accepts a file up to 2 MB. Check larger packages in the developer area.",
+    titel: "Quick scan",
+    wasPruefen: "What to check?",
+    datei: "One file or a ZIP up to 2 MB",
+    git: "Public repository",
+    gitLabel: "Address of the public repository",
+    gitPlatzhalter: "https://github.com/owner/skill",
+    dateiLabel: "File or ZIP up to 2 MB",
+    klont: "Cloning …",
+    prueft: "Checking …",
+    pruefen: "Check",
+    gitHinweis: "GitHub, Codeberg or GitLab.",
+    zipHinweis: "A ZIP is unpacked and checked like a package.",
+    umfangVor: "Limited scope, ",
+    ohneGewaehr: "without warranty",
+    umfangNach: ". Only the report is stored, for 7 days. Nothing from the package is executed.",
+  },
+});
+
 export function Schnellscan() {
   const router = useRouter();
+  const t = TEXT[useSprache()];
   const [art, setArt] = useState<"git" | "datei">("datei");
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -27,11 +71,11 @@ export function Schnellscan() {
           const datei = f.get("datei");
           if (!(datei instanceof File) || !datei.name) {
             setLaeuft(false);
-            return setFehler("Bitte eine Datei auswählen.");
+            return setFehler(t.keineDatei);
           }
           if (datei.size > MAX_DATEI) {
             setLaeuft(false);
-            return setFehler("Der Schnellscan nimmt eine Datei bis 2 MB. Größere Pakete prüfst du im Entwicklerbereich.");
+            return setFehler(t.zuGross);
           }
           body = new FormData();
           body.append("datei", datei);
@@ -44,13 +88,13 @@ export function Schnellscan() {
     >
       <div className="flex flex-col gap-2">
         <h2 id="schnellscan-titel" className="font-display text-[28px] font-bold leading-tight tracking-[-0.01em]">
-          Schnellscan
+          {t.titel}
         </h2>
-        <div role="radiogroup" aria-label="Was prüfen?" className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-label={t.wasPruefen} className="flex flex-wrap gap-2">
           {(
             [
-              ["datei", "Eine Datei oder ein ZIP bis 2 MB"],
-              ["git", "Öffentliches Repository"],
+              ["datei", t.datei],
+              ["git", t.git],
             ] as const
           ).map(([wert, text]) => (
             <button
@@ -100,8 +144,8 @@ export function Schnellscan() {
               name="git_url"
               type="url"
               required
-              aria-label="Adresse des öffentlichen Repositorys"
-              placeholder="https://github.com/besitzer/skill"
+              aria-label={t.gitLabel}
+              placeholder={t.gitPlatzhalter}
               className="min-w-0 flex-1 bg-transparent text-[17px] text-ink outline-none"
             />
           ) : (
@@ -110,7 +154,7 @@ export function Schnellscan() {
               name="datei"
               type="file"
               required
-              aria-label="Datei oder ZIP bis 2 MB"
+              aria-label={t.dateiLabel}
               className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none file:mr-3 file:rounded-lg file:border-0 file:bg-grund file:px-3 file:py-1.5"
             />
           )}
@@ -120,7 +164,7 @@ export function Schnellscan() {
           disabled={laeuft}
           className="h-15 shrink-0 rounded-xl bg-petrol px-[26px] text-base font-semibold text-white hover:bg-petrol-dunkel disabled:opacity-60"
         >
-          {laeuft ? (art === "git" ? "Wird geklont …" : "Wird geprüft …") : "Prüfen"}
+          {laeuft ? (art === "git" ? t.klont : t.prueft) : t.pruefen}
         </button>
       </div>
       {fehler ? (
@@ -129,9 +173,9 @@ export function Schnellscan() {
         </p>
       ) : null}
       <p className="text-[13px] leading-[1.55] text-muted">
-        {art === "git" ? "GitHub, Codeberg oder GitLab." : "Ein ZIP wird wie ein Paket entpackt und geprüft."} Eingeschränkter
-        Umfang, <strong>ohne Gewähr</strong>. Gespeichert wird nur der Bericht, 7 Tage lang. Nichts aus dem Paket wird
-        ausgeführt.
+        {art === "git" ? t.gitHinweis : t.zipHinweis} {t.umfangVor}
+        <strong>{t.ohneGewaehr}</strong>
+        {t.umfangNach}
       </p>
     </form>
   );

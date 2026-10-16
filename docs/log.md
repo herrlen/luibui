@@ -2605,3 +2605,57 @@ nennen „Len Messerschmidt e.K.“, ältere behalten „Len Messerschmidt“.
 
 **Offen (Len):** Ob § 19 UStG (Kleinunternehmer) für das e.K. weiter gilt, ist nicht geklärt. Die Hinweise
 in Impressum, Nutzungsbedingungen, Aufladen und Beleg bleiben unverändert wie bisher live.
+
+## 2026-10-16 – I18N-1: englische Oberfläche mit Umschalter in der Kopfzeile
+
+**Was:** luibui.com und app.luibui.com (einschließlich Anmeldung und Registrierung) gibt es jetzt auch
+auf Englisch. Deutsch bleibt Standard. Vorher gab es keinerlei i18n in `apps/web` (`<html lang="de">`
+fest, alle Texte als Literale, Datumsformat fest `de-DE`).
+
+- **Umschalter** `components/Sprachwahl.tsx`: „DE | EN“ in der Kopfzeile der Website, der Einstiegsseiten
+  und in der dunklen Leiste des Entwicklerbereichs. Ein schlichtes Formular (`POST /sprache`), zwei
+  Knöpfe mit `aria-pressed`, `lang` und Namen „Deutsch“/„English“, 44 px Trefferfläche, sichtbarer Fokus
+  (auf dunklem Grund weiß). Geht ohne JavaScript.
+- **Cookie** `luibui_sprache` (`de`/`en`, ein Jahr, `HttpOnly`, `SameSite=Lax`, `Secure` unter HTTPS),
+  gesetzt von `lib/i18n/umschalten.ts`, gelesen in `lib/i18n/server.ts`. Für `luibui.com` und
+  `*.luibui.com` mit `Domain=luibui.com`, damit die Wahl von der Website in den Entwicklerbereich
+  mitgeht; lokal host-only. Begründung: Der Wert ist keine Berechtigung und nichts Persönliches, nur
+  „de“ oder „en“; das Session-Cookie bleibt davon unberührt host-only auf app.luibui.com (Regel 11).
+  Rücksprung nur auf Pfade desselben Hosts (kein offener Redirect; Test).
+- **Kein Accept-Language**, keine Weiterleitung, keine Sprache in der URL. Suchmaschinen sehen weiter
+  nur die deutsche Fassung (kein Cookie), Canonical und Sitemap bleiben, wie sie sind.
+- `<html lang>` folgt der Wahl; Inhalte, die Deutsch bleiben (Befundtexte, Rechtstexte, Beleg), tragen
+  in der englischen Oberfläche `lang="de"`.
+- **Wörterbuch:** kein Paket, keine neue Abhängigkeit. `zweisprachig({ de, en })` erzwingt per Typ, dass
+  die englische Seite dieselben Schlüssel hat. Texte liegen bei der Komponente; gemeinsame Bezeichnungen
+  (Ampel, Schwere, Freigabe, Status …) in `lib/format.ts` als `LABELS`. Server-Komponenten bekommen die
+  Sprache aus dem Cookie, Client-Komponenten über `useSprache()` (Kontext im Root-Layout). Datum und
+  Zahlen auf Englisch als `en-GB`, weiter in Europe/Berlin.
+- **Übersetzt:** Kopf, Navigation, Fuß, Startseite, „So prüfen wir“, Doku, Register (Liste und
+  Paketseite), Schnellscan samt Ergebnisseite („ohne Gewähr“ → „without warranty“), geteilte Berichte,
+  Kontakt mit Formular, Anmeldung, Registrierung, Passwort und Bestätigungen, der ganze
+  Entwicklerbereich (Übersicht, Projekte, Upload, Versionen, Verlauf, Vergleich, Berichtsrahmen,
+  Befund-Status, Dateien, Register, Konto mit Sicherheit, Guthaben/Aufladen, Benachrichtigungen,
+  Namespaces, Tokens, Export, Löschen, Moderation), leere Zustände und Fehlermeldungen der Weboberfläche.
+  Fehler der API kommen auf Deutsch; die englische Oberfläche ersetzt bekannte `code`s durch
+  englische Texte (`lib/i18n/fehler.ts`), unbekannte zeigen den deutschen Text.
+- **Bleibt Deutsch:** Befundtexte, Hinweise, Abdeckung und Fortschrittstitel aus `packages/engine`
+  (mit Hinweis im Bericht), Downloads (PDF, CSV, JSON, SARIF), Badge-SVG, Belege, Rechtstexte
+  (Impressum, Datenschutz, Nutzungsbedingungen, Widerruf; auf Englisch mit „This page is available in
+  German only. The German version is the only legally binding one.“), Mails der API, Manifestfelder.
+- Regel 6 bleibt: Belege und Paketinhalte weiter nur als Text (Test auch für die englische Ansicht).
+- Tests: `lib/i18n/sprache.test.ts` (Cookie, Domain, Rücksprung), englische Fälle in `format.test.ts`
+  und `ReportView.test.tsx` (kein „safe“, „without warranty“, Beleg escaped).
+
+**Warum:** Lens Auftrag vom 16.10.2026; ENTWICKLERREGELN A3 ist entsprechend ergänzt.
+
+**Offen:**
+- Len: Die Einwilligungs- und Kenntnisnahme-Texte zum Widerrufsrecht im Aufladen-Dialog sind auf
+  Englisch übersetzt und verweisen auf die deutschen, verbindlichen Texte. Bitte prüfen, ob das so
+  reicht oder dort die deutsche Fassung zusätzlich stehen soll.
+- Das Root-Layout liest jetzt das Cookie; damit werden auch bisher statische Seiten (Rechtstexte) pro
+  Anfrage gerendert. Bei der Last von luibui unkritisch, beim nächsten Deploy RAM/CPU kurz ansehen.
+- API-Fehler mit wechselndem Text je Endpunkt (`nicht_gefunden`, `zu_gross`) und Ablehnungsgründe der
+  Engine bleiben in der englischen Oberfläche Deutsch. Sauber wäre ein `Accept-Language`-fähiger Text
+  in der API; nicht Teil dieses Tasks.
+- Mails (Bestätigung, Passwort, Benachrichtigungen) sind weiter nur Deutsch.

@@ -50,6 +50,13 @@ Jede Entscheidung, die ein beruhigendes Ergebnis über ein belegbares stellt, is
 
 - Oberfläche, Befundtexte, Doku und Rechtstexte **Deutsch**, klar, sachlich, ohne Alarmismus. Code,
   Bezeichner, Kommentare und Commit-Nachrichten **Englisch**.
+- **Englische Variante der Weboberfläche** (Len, 16.10.2026, I18N-1): Deutsch bleibt Standard; über
+  „DE | EN“ in der Kopfzeile lässt sich auf Englisch umschalten (Cookie `luibui_sprache`, serverseitig
+  gelesen, kein Accept-Language, keine Sprache in der URL). Texte stehen als typisierte Paare
+  (`zweisprachig()` aus `apps/web/lib/i18n/sprache.ts`) bei der Komponente; jeder neue UI-Text braucht
+  beide Sprachen. Deutsch bleiben: Befundtexte der Engine, Downloads (PDF, CSV, JSON, SARIF), Belege und
+  Rechtstexte (auf Englisch mit Hinweis, dass nur die deutsche Fassung gilt). Auch auf Englisch heißt
+  Grün nie „safe“, sondern „No known findings, checked on …“; „ohne Gewähr“ ist „without warranty“.
 - Buttons benennen die Handlung: „Paket prüfen“, nicht „Absenden“.
 - **Ein Wort behält seine Bedeutung durch den ganzen Ablauf.**
 - Keine Entschuldigungen in Fehlermeldungen, keine Ausrufezeichen, keine Emojis in der Oberfläche.

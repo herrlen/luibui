@@ -3,6 +3,8 @@
 import { useId, useRef, useState } from "react";
 
 import { groesse } from "@/lib/format";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
 
 export type Eintrag = { datei: File; pfad: string };
 export type Modus = "dateien" | "ordner" | "zip";
@@ -10,6 +12,29 @@ export type Modus = "dateien" | "ordner" | "zip";
 const ARCHIV = /\.(zip|tar|tgz|tar\.gz|tar\.bz2|tar\.xz)$/i;
 const MAX_DATEIEN = 1000;
 const MAX_BYTES = 50 * 1024 * 1024;
+
+const TEXT = zweisprachig({
+  de: {
+    was: { ordner: "einen Ordner", zip: "ein Archiv", dateien: "Dateien oder einen Ordner" } as Record<Modus, string>,
+    hierher: "Hierher ziehen:",
+    oder: "oder",
+    waehlen: { ordner: "Ordner auswählen", zip: "Archiv auswählen", dateien: "Dateien auswählen" } as Record<Modus, string>,
+    anzahl: (n: number) => (n === 1 ? "1 Datei" : `${n} Dateien`),
+    leeren: "Auswahl leeren",
+    weitere: (n: number) => `… und ${n} weitere`,
+    zuGross: "Zu groß: höchstens 1.000 Dateien und 50 MB. Lege den Ordner als ZIP-Archiv an oder wähle weniger aus.",
+  },
+  en: {
+    was: { ordner: "a folder", zip: "an archive", dateien: "files or a folder" },
+    hierher: "Drag here:",
+    oder: "or",
+    waehlen: { ordner: "Choose folder", zip: "Choose archive", dateien: "Choose files" },
+    anzahl: (n: number) => (n === 1 ? "1 file" : `${n} files`),
+    leeren: "Clear selection",
+    weitere: (n: number) => `… and ${n} more`,
+    zuGross: "Too large: at most 1,000 files and 50 MB. Pack the folder as a ZIP archive or choose fewer files.",
+  },
+});
 
 export function istArchiv(name: string): boolean {
   return ARCHIV.test(name);
@@ -51,11 +76,12 @@ export function Ablage({
   setAuswahl: (e: Eintrag[]) => void;
 }) {
   const id = useId();
+  const sprache = useSprache();
+  const t = TEXT[sprache];
   const input = useRef<HTMLInputElement>(null);
   const [ueber, setUeber] = useState(false);
   const bytes = auswahl.reduce((s, e) => s + e.datei.size, 0);
   const zuViel = auswahl.length > MAX_DATEIEN || bytes > MAX_BYTES;
-  const was = modus === "ordner" ? "einen Ordner" : modus === "zip" ? "ein Archiv" : "Dateien oder einen Ordner";
 
   return (
     <div className="flex flex-col gap-3">
@@ -77,13 +103,15 @@ export function Ablage({
         <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0E5E5B" strokeWidth="2">
           <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
         </svg>
-        <p className="text-[15px] font-medium text-ink">Hierher ziehen: {was}</p>
-        <p className="text-sm text-muted">oder</p>
+        <p className="text-[15px] font-medium text-ink">
+          {t.hierher} {t.was[modus]}
+        </p>
+        <p className="text-sm text-muted">{t.oder}</p>
         <label
           htmlFor={id}
           className="inline-flex h-11 cursor-pointer items-center rounded-[10px] border border-linie-stark bg-surface px-[18px] text-[15px] font-semibold text-ink hover:border-petrol focus-within:ring-2 focus-within:ring-petrol"
         >
-          {modus === "ordner" ? "Ordner auswählen" : modus === "zip" ? "Archiv auswählen" : "Dateien auswählen"}
+          {t.waehlen[modus]}
         </label>
         <input
           ref={input}
@@ -105,7 +133,7 @@ export function Ablage({
         <div className="flex flex-col gap-2 rounded-[12px] border border-linie bg-surface p-4 text-sm" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold">
-              {auswahl.length === 1 ? "1 Datei" : `${auswahl.length} Dateien`} · {groesse(bytes)}
+              {t.anzahl(auswahl.length)} · {groesse(bytes, sprache)}
             </p>
             <button
               type="button"
@@ -115,7 +143,7 @@ export function Ablage({
               }}
               className="text-sm text-petrol underline"
             >
-              Auswahl leeren
+              {t.leeren}
             </button>
           </div>
           <ul className="max-h-40 overflow-y-auto font-mono text-xs text-muted">
@@ -124,11 +152,11 @@ export function Ablage({
                 {e.pfad}
               </li>
             ))}
-            {auswahl.length > 50 ? <li>… und {auswahl.length - 50} weitere</li> : null}
+            {auswahl.length > 50 ? <li>{t.weitere(auswahl.length - 50)}</li> : null}
           </ul>
           {zuViel ? (
             <p className="text-rot">
-              Zu groß: höchstens 1.000 Dateien und 50 MB. Lege den Ordner als ZIP-Archiv an oder wähle weniger aus.
+              {t.zuGross}
             </p>
           ) : null}
         </div>

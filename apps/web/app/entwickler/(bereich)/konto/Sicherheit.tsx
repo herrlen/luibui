@@ -5,6 +5,64 @@ import { useState } from "react";
 
 import { Feld, Meldung } from "@/components/app/Formular";
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
+
+const TEXT = zweisprachig({
+  de: {
+    qr: "QR-Code für die Authenticator-App",
+    aktivText: "Die Anmeldung braucht neben dem Passwort einen Code aus deiner Authenticator-App.",
+    passwort: "Passwort",
+    code: "Code aus der Authenticator-App",
+    ausschalten: "Zwei-Faktor-Anmeldung ausschalten",
+    schuetzt:
+      "Schützt dein Konto, auch wenn jemand dein Passwort kennt. Du brauchst eine Authenticator-App, etwa die deines Passwortmanagers.",
+    einrichten: "Zwei-Faktor-Anmeldung einrichten",
+    scannen: "QR-Code mit der Authenticator-App scannen.",
+    vonHand: "Oder den Schlüssel von Hand eingeben:",
+    sechs: "Den sechsstelligen Code aus der App eintragen.",
+    einschalten: "Bestätigen und einschalten",
+    abbrechen: "Abbrechen",
+    ungleich: "Die beiden neuen Passwörter stimmen nicht überein.",
+    nichtGeaendert: "Das Passwort wurde nicht geändert.",
+    aktuell: "Aktuelles Passwort",
+    neu: "Neues Passwort (mindestens 12 Zeichen)",
+    wiederholen: "Neues Passwort wiederholen",
+    geaendert: "Passwort geändert. Alle anderen Sitzungen sind abgemeldet.",
+    passwortAendern: "Passwort ändern",
+    linkGeschickt: (adresse: string) => adresse,
+    ungueltig: "Keine gültige E-Mail-Adresse.",
+    neueEmail: "Neue E-Mail-Adresse",
+    linkSchicken: "Link an die neue Adresse schicken",
+  },
+  en: {
+    qr: "QR code for the authenticator app",
+    aktivText: "Logging in requires a code from your authenticator app in addition to the password.",
+    passwort: "Password",
+    code: "Code from the authenticator app",
+    ausschalten: "Switch off two-factor login",
+    schuetzt:
+      "Protects your account even if someone knows your password. You need an authenticator app, for example the one in your password manager.",
+    einrichten: "Set up two-factor login",
+    scannen: "Scan the QR code with the authenticator app.",
+    vonHand: "Or enter the key by hand:",
+    sechs: "Enter the six-digit code from the app.",
+    einschalten: "Confirm and switch on",
+    abbrechen: "Cancel",
+    ungleich: "The two new passwords do not match.",
+    nichtGeaendert: "The password was not changed.",
+    aktuell: "Current password",
+    neu: "New password (at least 12 characters)",
+    wiederholen: "Repeat new password",
+    geaendert: "Password changed. All other sessions have been logged out.",
+    passwortAendern: "Change password",
+    linkGeschickt: (adresse: string) =>
+      `We have sent a link to ${adresse}. Your address changes only once you click it.`,
+    ungueltig: "Not a valid email address.",
+    neueEmail: "New email address",
+    linkSchicken: "Send link to the new address",
+  },
+});
 
 const KNOPF = "inline-flex h-12 w-fit items-center rounded-[10px] px-[22px] text-[15px] font-semibold disabled:opacity-60";
 const PRIMAER = `${KNOPF} bg-petrol text-white hover:bg-petrol-dunkel`;
@@ -12,6 +70,7 @@ const CODE = { inputMode: "numeric", autoComplete: "one-time-code", pattern: "[0
 
 /** QR code from the API as rows of "1" and "0", drawn as rectangles (no image, no library). */
 export function QrCode({ zeilen }: { zeilen: string[] }) {
+  const t = TEXT[useSprache()];
   const n = zeilen.length;
   const rand = 4;
   return (
@@ -20,7 +79,7 @@ export function QrCode({ zeilen }: { zeilen: string[] }) {
       width={200}
       height={200}
       role="img"
-      aria-label="QR-Code für die Authenticator-App"
+      aria-label={t.qr}
       shapeRendering="crispEdges"
       className="rounded-lg"
     >
@@ -39,6 +98,7 @@ type Einrichtung = { secret: string; uri: string; qr: string[] };
 /** Two-factor login: set up with QR code or key, confirm with a first code; switch off with password and code. */
 export function ZweiFaktor({ aktiv }: { aktiv: boolean }) {
   const router = useRouter();
+  const t = TEXT[useSprache()];
   const [einrichtung, setEinrichtung] = useState<Einrichtung | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -62,13 +122,13 @@ export function ZweiFaktor({ aktiv }: { aktiv: boolean }) {
         }}
       >
         <p className="text-sm text-muted">
-          Die Anmeldung braucht neben dem Passwort einen Code aus deiner Authenticator-App.
+          {t.aktivText}
         </p>
-        <Feld label="Passwort" name="passwort" type="password" autoComplete="current-password" required />
-        <Feld label="Code aus der Authenticator-App" name="code" {...CODE} required />
+        <Feld label={t.passwort} name="passwort" type="password" autoComplete="current-password" required />
+        <Feld label={t.code} name="code" {...CODE} required />
         <Meldung text={fehler} />
         <button type="submit" disabled={laeuft} className={`${KNOPF} border border-rot text-rot`}>
-          Zwei-Faktor-Anmeldung ausschalten
+          {t.ausschalten}
         </button>
       </form>
     );
@@ -78,8 +138,7 @@ export function ZweiFaktor({ aktiv }: { aktiv: boolean }) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted">
-          Schützt dein Konto, auch wenn jemand dein Passwort kennt. Du brauchst eine Authenticator-App, etwa die deines
-          Passwortmanagers.
+          {t.schuetzt}
         </p>
         <Meldung text={fehler} />
         <button
@@ -95,7 +154,7 @@ export function ZweiFaktor({ aktiv }: { aktiv: boolean }) {
             else setFehler(r.fehler.text);
           }}
         >
-          Zwei-Faktor-Anmeldung einrichten
+          {t.einrichten}
         </button>
       </div>
     );
@@ -121,20 +180,20 @@ export function ZweiFaktor({ aktiv }: { aktiv: boolean }) {
     >
       <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm">
         <li>
-          QR-Code mit der Authenticator-App scannen.
+          {t.scannen}
           <div className="mt-2">
             <QrCode zeilen={einrichtung.qr} />
           </div>
-          <p className="mt-2 text-muted">Oder den Schlüssel von Hand eingeben:</p>
+          <p className="mt-2 text-muted">{t.vonHand}</p>
           <code className="mt-1 block break-all font-mono text-sm">{einrichtung.secret.replace(/(.{4})/g, "$1 ").trim()}</code>
         </li>
-        <li>Den sechsstelligen Code aus der App eintragen.</li>
+        <li>{t.sechs}</li>
       </ol>
-      <Feld label="Code aus der Authenticator-App" name="code" {...CODE} required />
+      <Feld label={t.code} name="code" {...CODE} required />
       <Meldung text={fehler} />
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={laeuft} className={PRIMAER}>
-          Bestätigen und einschalten
+          {t.einschalten}
         </button>
         <button
           type="button"
@@ -144,7 +203,7 @@ export function ZweiFaktor({ aktiv }: { aktiv: boolean }) {
             setFehler(null);
           }}
         >
-          Abbrechen
+          {t.abbrechen}
         </button>
       </div>
     </form>
@@ -153,6 +212,7 @@ export function ZweiFaktor({ aktiv }: { aktiv: boolean }) {
 
 /** New password with the current one (and code). Other sessions end, this one stays. */
 export function PasswortAendern({ totp }: { totp: boolean }) {
+  const t = TEXT[useSprache()];
   const [fehler, setFehler] = useState<string | null>(null);
   const [erledigt, setErledigt] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
@@ -167,7 +227,7 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
         setFehler(null);
         setErledigt(false);
         if (f.get("neu") !== f.get("wiederholung")) {
-          setFehler("Die beiden neuen Passwörter stimmen nicht überein.");
+          setFehler(t.ungleich);
           return;
         }
         setLaeuft(true);
@@ -180,12 +240,12 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
         if (r.ok) {
           setErledigt(true);
           form.reset();
-        } else setFehler(r.fehler.text ?? "Das Passwort wurde nicht geändert.");
+        } else setFehler(r.fehler.text ?? t.nichtGeaendert);
       }}
     >
-      <Feld label="Aktuelles Passwort" name="passwort" type="password" autoComplete="current-password" required />
+      <Feld label={t.aktuell} name="passwort" type="password" autoComplete="current-password" required />
       <Feld
-        label="Neues Passwort (mindestens 12 Zeichen)"
+        label={t.neu}
         name="neu"
         type="password"
         autoComplete="new-password"
@@ -194,7 +254,7 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
         required
       />
       <Feld
-        label="Neues Passwort wiederholen"
+        label={t.wiederholen}
         name="wiederholung"
         type="password"
         autoComplete="new-password"
@@ -202,15 +262,15 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
         maxLength={256}
         required
       />
-      {totp ? <Feld label="Code aus der Authenticator-App" name="code" {...CODE} required /> : null}
+      {totp ? <Feld label={t.code} name="code" {...CODE} required /> : null}
       <Meldung text={fehler} />
       {erledigt ? (
         <p role="status" className="text-sm text-gruen">
-          Passwort geändert. Alle anderen Sitzungen sind abgemeldet.
+          {t.geaendert}
         </p>
       ) : null}
       <button type="submit" disabled={laeuft} className={PRIMAER}>
-        Passwort ändern
+        {t.passwortAendern}
       </button>
     </form>
   );
@@ -218,6 +278,8 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
 
 /** New address: a link goes to it; the account changes only after the click. */
 export function EmailAendern({ totp }: { totp: boolean }) {
+  const sprache = useSprache();
+  const t = TEXT[sprache];
   const [fehler, setFehler] = useState<string | null>(null);
   const [hinweis, setHinweis] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
@@ -239,14 +301,14 @@ export function EmailAendern({ totp }: { totp: boolean }) {
         });
         setLaeuft(false);
         if (r.ok) {
-          setHinweis(r.data.hinweis);
+          setHinweis(sprache === "de" ? r.data.hinweis : t.linkGeschickt(String(f.get("neu") ?? "")));
           form.reset();
-        } else setFehler(r.status === 422 ? "Keine gültige E-Mail-Adresse." : r.fehler.text);
+        } else setFehler(r.status === 422 ? t.ungueltig : r.fehler.text);
       }}
     >
-      <Feld label="Neue E-Mail-Adresse" name="neu" type="email" autoComplete="email" maxLength={320} required />
-      <Feld label="Passwort" name="passwort" type="password" autoComplete="current-password" required />
-      {totp ? <Feld label="Code aus der Authenticator-App" name="code" {...CODE} required /> : null}
+      <Feld label={t.neueEmail} name="neu" type="email" autoComplete="email" maxLength={320} required />
+      <Feld label={t.passwort} name="passwort" type="password" autoComplete="current-password" required />
+      {totp ? <Feld label={t.code} name="code" {...CODE} required /> : null}
       <Meldung text={fehler} />
       {hinweis ? (
         <p role="status" className="text-sm text-gruen">
@@ -254,7 +316,7 @@ export function EmailAendern({ totp }: { totp: boolean }) {
         </p>
       ) : null}
       <button type="submit" disabled={laeuft} className={PRIMAER}>
-        Link an die neue Adresse schicken
+        {t.linkSchicken}
       </button>
     </form>
   );

@@ -2,17 +2,38 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { Brotkrumen } from "@/components/app/Brotkrumen";
-import { datumZeit } from "@/lib/format";
+import { datumZeit, zahl } from "@/lib/format";
+import { aktuelleSprache, seitenTitel } from "@/lib/i18n/server";
+import { type Sprache, zweisprachig } from "@/lib/i18n/sprache";
 import { apiGet } from "@/lib/server-api";
 import type { Dateiliste, ScanStatus } from "@/lib/types";
 
-export const metadata = { title: "Dateien – luibui" };
+export const generateMetadata = () => seitenTitel("Dateien", "Files");
+
+const TEXT = zweisprachig({
+  de: {
+    uebersicht: "Übersicht",
+    vom: (wann: string) => `Prüfung vom ${wann}`,
+    dateien: "Dateien",
+    titel: "Dateien der geprüften Version",
+    nichtGespeichert: "Die Datei aus dem Befund ist nicht gespeichert (etwa eine Datei aus einem entpackten Paketformat).",
+    befunde: (n: number): string => (n === 1 ? "Befund" : "Befunde"),
+  },
+  en: {
+    uebersicht: "Overview",
+    vom: (wann: string) => `Check of ${wann}`,
+    dateien: "Files",
+    titel: "Files of the checked version",
+    nichtGespeichert: "The file from the finding is not stored (for example a file from an unpacked package format).",
+    befunde: (n: number) => (n === 1 ? "finding" : "findings"),
+  },
+});
 export const dynamic = "force-dynamic";
 
-function groesse(bytes: number): string {
+function groesse(bytes: number, sprache: Sprache): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
+  return `${zahl(bytes / 1024 / 1024, sprache)} MB`;
 }
 
 export default async function DateienSeite({
@@ -43,23 +64,28 @@ export default async function DateienSeite({
     }
   }
   const dateien = liste.data.dateien;
+  const sprache = await aktuelleSprache();
+  const t = TEXT[sprache];
   return (
     <div className="flex flex-col gap-4">
       <Brotkrumen
         pfad={[
-          { text: "Übersicht", href: "/" },
-          { text: `Prüfung vom ${datumZeit(scan.data.created_at)}`, href: `/pruefungen/${sid}` },
-          { text: "Dateien" },
+          { text: t.uebersicht, href: "/" },
+          { text: t.vom(datumZeit(scan.data.created_at, sprache)), href: `/pruefungen/${sid}` },
+          { text: t.dateien },
         ]}
+        sprache={sprache}
       />
-      <h1 className="font-display text-3xl font-bold">Dateien der geprüften Version</h1>
+      <h1 className="font-display text-3xl font-bold">{t.titel}</h1>
       {pfad ? (
         <p role="status" className="text-sm text-muted">
-          Die Datei aus dem Befund ist nicht gespeichert (etwa eine Datei aus einem entpackten Paketformat).
+          {t.nichtGespeichert}
         </p>
       ) : null}
       {!liste.data.verfuegbar ? (
-        <p className="rounded-[14px] border border-linie bg-surface p-6 text-ink-2">{liste.data.grund}</p>
+        <p lang={sprache === "de" ? undefined : "de"} className="rounded-[14px] border border-linie bg-surface p-6 text-ink-2">
+          {liste.data.grund}
+        </p>
       ) : (
         <ul className="flex flex-col divide-y divide-linie rounded-[14px] border border-linie bg-surface">
           {dateien.map((d) => {
@@ -78,10 +104,10 @@ export default async function DateienSeite({
                   <span className="ml-auto flex items-center gap-3 text-muted">
                     {d.befunde ? (
                       <span className="rounded-md bg-rot-bg px-2 py-0.5 text-xs font-semibold text-rot">
-                        {d.befunde} {d.befunde === 1 ? "Befund" : "Befunde"}
+                        {d.befunde} {t.befunde(d.befunde)}
                       </span>
                     ) : null}
-                    <span className="tabular-nums">{groesse(d.size)}</span>
+                    <span className="tabular-nums">{groesse(d.size, sprache)}</span>
                   </span>
                 </Link>
               </li>

@@ -1,11 +1,13 @@
 import Link from "next/link";
 
+import type { Sprache } from "@/lib/i18n/sprache";
+
 export type Krume = { text: string; href?: string };
 
 /** Where am I: every level links back, the last one is the current page. */
-export function Brotkrumen({ pfad }: { pfad: Krume[] }) {
+export function Brotkrumen({ pfad, sprache = "de" }: { pfad: Krume[]; sprache?: Sprache }) {
   return (
-    <nav aria-label="Brotkrumen" className="text-sm print:hidden">
+    <nav aria-label={sprache === "en" ? "Breadcrumbs" : "Brotkrumen"} className="text-sm print:hidden">
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
         {pfad.map((k, i) => {
           const letzte = i === pfad.length - 1;

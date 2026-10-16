@@ -5,12 +5,40 @@ import { useState } from "react";
 
 import { Feld, Knopf, Meldung } from "@/components/app/Formular";
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
+
+const TEXT = zweisprachig({
+  de: {
+    textVor: "Unter einem Namespace veröffentlichst du Pakete im Register, zum Beispiel ",
+    beispiel: "dein-name/paket",
+    textNach: ". Namen, die sich mit einem bestehenden oder geschützten Namen verwechseln lassen, sind nicht möglich.",
+    frage: (name: string) => `Namespace „${name}“ löschen?`,
+    loeschen: "Löschen",
+    ungueltig: "Ungültiger Name.",
+    neu: "Neuer Namespace",
+    platzhalter: "z. B. acme-tools",
+    anlegen: "Anlegen",
+  },
+  en: {
+    textVor: "You publish packages in the registry under a namespace, for example ",
+    beispiel: "your-name/package",
+    textNach: ". Names that can be confused with an existing or protected name are not possible.",
+    frage: (name: string) => `Delete namespace “${name}”?`,
+    loeschen: "Delete",
+    ungueltig: "Invalid name.",
+    neu: "New namespace",
+    platzhalter: "e.g. acme-tools",
+    anlegen: "Create",
+  },
+});
 
 export type NamespaceInfo = { id: string; name: string; created_at: string };
 
 /** Namespaces for the register (S4-1): the "org" in org/paket, several per account. */
 export function Namespaces({ namespaces }: { namespaces: NamespaceInfo[] }) {
   const router = useRouter();
+  const t = TEXT[useSprache()];
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   return (
@@ -23,8 +51,9 @@ export function Namespaces({ namespaces }: { namespaces: NamespaceInfo[] }) {
         Namespaces
       </h2>
       <p className="text-sm text-muted">
-        Unter einem Namespace veröffentlichst du Pakete im Register, zum Beispiel <span className="font-mono">dein-name/paket</span>.
-        Namen, die sich mit einem bestehenden oder geschützten Namen verwechseln lassen, sind nicht möglich.
+        {t.textVor}
+        <span className="font-mono">{t.beispiel}</span>
+        {t.textNach}
       </p>
       {namespaces.length ? (
         <ul className="flex flex-col divide-y divide-linie text-sm">
@@ -35,13 +64,13 @@ export function Namespaces({ namespaces }: { namespaces: NamespaceInfo[] }) {
                 type="button"
                 className="ml-auto text-sm text-rot underline"
                 onClick={async () => {
-                  if (!window.confirm(`Namespace „${n.name}“ löschen?`)) return;
+                  if (!window.confirm(t.frage(n.name))) return;
                   const r = await senden(`/namespaces/${encodeURIComponent(n.id)}`, "DELETE");
                   if (r.ok) router.refresh();
                   else setFehler(r.fehler.text);
                 }}
               >
-                Löschen
+                {t.loeschen}
               </button>
             </li>
           ))}
@@ -60,11 +89,11 @@ export function Namespaces({ namespaces }: { namespaces: NamespaceInfo[] }) {
           if (r.ok) {
             form.reset();
             router.refresh();
-          } else setFehler(typeof r.fehler.text === "string" ? r.fehler.text : "Ungültiger Name.");
+          } else setFehler(typeof r.fehler.text === "string" ? r.fehler.text : t.ungueltig);
         }}
       >
-        <Feld label="Neuer Namespace" name="name" placeholder="z. B. acme-tools" maxLength={39} autoComplete="off" required />
-        <Knopf disabled={laeuft}>Anlegen</Knopf>
+        <Feld label={t.neu} name="name" placeholder={t.platzhalter} maxLength={39} autoComplete="off" required />
+        <Knopf disabled={laeuft}>{t.anlegen}</Knopf>
       </form>
       <Meldung text={fehler} />
     </section>

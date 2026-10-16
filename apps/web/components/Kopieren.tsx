@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 
-export function Kopieren({ text, label = "Kopieren" }: { text: string; label?: string }) {
+import { useSprache } from "@/lib/i18n/Kontext";
+
+const TEXT = { de: { kopieren: "Kopieren", kopiert: "Kopiert" }, en: { kopieren: "Copy", kopiert: "Copied" } };
+
+export function Kopieren({ text, label }: { text: string; label?: string }) {
+  const t = TEXT[useSprache()];
   const [kopiert, setKopiert] = useState(false);
   return (
     <button
@@ -14,7 +19,7 @@ export function Kopieren({ text, label = "Kopieren" }: { text: string; label?: s
         setTimeout(() => setKopiert(false), 2000);
       }}
     >
-      <span aria-live="polite">{kopiert ? "Kopiert" : label}</span>
+      <span aria-live="polite">{kopiert ? t.kopiert : (label ?? t.kopieren)}</span>
     </button>
   );
 }

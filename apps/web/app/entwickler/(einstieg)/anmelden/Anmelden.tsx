@@ -5,8 +5,32 @@ import { useState } from "react";
 
 import { Feld, Knopf, Meldung } from "@/components/app/Formular";
 import { senden } from "@/lib/client-api";
+import { useSprache } from "@/lib/i18n/Kontext";
+import { zweisprachig } from "@/lib/i18n/sprache";
+
+const TEXT = zweisprachig({
+  de: {
+    email: "E-Mail",
+    passwort: "Passwort",
+    code: "Code aus der Authenticator-App",
+    anmelden: "Anmelden",
+    vergessen: "Passwort vergessen?",
+    keinKonto: "Noch kein Konto?",
+    registrieren: "Kostenlos registrieren",
+  },
+  en: {
+    email: "Email",
+    passwort: "Password",
+    code: "Code from the authenticator app",
+    anmelden: "Log in",
+    vergessen: "Forgot your password?",
+    keinKonto: "No account yet?",
+    registrieren: "Sign up for free",
+  },
+});
 
 export function Anmelden() {
+  const t = TEXT[useSprache()];
   const [fehler, setFehler] = useState<string | null>(null);
   const [totp, setTotp] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
@@ -31,18 +55,21 @@ export function Anmelden() {
         setFehler(r.fehler.text);
       }}
     >
-      <Feld label="E-Mail" name="email" type="email" autoComplete="email" required />
-      <Feld label="Passwort" name="passwort" type="password" autoComplete="current-password" required />
-      {totp ? <Feld label="Code aus der Authenticator-App" name="totp" inputMode="numeric" autoComplete="one-time-code" /> : null}
+      <Feld label={t.email} name="email" type="email" autoComplete="email" required />
+      <Feld label={t.passwort} name="passwort" type="password" autoComplete="current-password" required />
+      {totp ? <Feld label={t.code} name="totp" inputMode="numeric" autoComplete="one-time-code" /> : null}
       <Meldung text={fehler} />
-      <Knopf disabled={laeuft}>Anmelden</Knopf>
+      <Knopf disabled={laeuft}>{t.anmelden}</Knopf>
       <p className="text-sm">
         <Link href="/passwort-vergessen" className="text-petrol underline">
-          Passwort vergessen?
+          {t.vergessen}
         </Link>
       </p>
       <p className="text-sm">
-        Noch kein Konto? <Link href="/registrieren" className="text-petrol underline">Kostenlos registrieren</Link>
+        {t.keinKonto}{" "}
+        <Link href="/registrieren" className="text-petrol underline">
+          {t.registrieren}
+        </Link>
       </p>
     </form>
   );

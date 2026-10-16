@@ -14,7 +14,7 @@ import { Abmelden } from "./Abmelden";
 import { DatenExport, KontoLoeschen } from "./DatenUndLoeschen";
 import { Benachrichtigungen, type BenachrichtigungenInfo } from "./Benachrichtigungen";
 import { type NamespaceInfo, Namespaces } from "./Namespaces";
-import { EmailAendern, PasswortAendern, ZweiFaktor } from "./Sicherheit";
+import { EmailAendern, PasswortAendern, PasswortZuruecksetzen, ZweiFaktor } from "./Sicherheit";
 import { type TokenInfo, Tokens } from "./Tokens";
 
 export const generateMetadata = () => seitenTitel("Konto", "Account");
@@ -28,6 +28,7 @@ const TEXT = zweisprachig({
     aktiv: "aktiv",
     nichtAktiv: "nicht aktiv",
     passwort: "Passwort ändern",
+    zuruecksetzen: "Passwort zurücksetzen",
     zweiFaktorTitel: "Zwei-Faktor-Anmeldung",
     emailTitel: "E-Mail-Adresse ändern",
     emailText:
@@ -56,6 +57,7 @@ const TEXT = zweisprachig({
     aktiv: "active",
     nichtAktiv: "not active",
     passwort: "Change password",
+    zuruecksetzen: "Reset password",
     zweiFaktorTitel: "Two-factor login",
     emailTitel: "Change email address",
     emailText:
@@ -108,6 +110,8 @@ export default async function Konto() {
             {t.passwort}
           </h2>
           <PasswortAendern totp={ich.data.totp_aktiv} />
+          <h3 className="mt-3 border-t border-linie pt-4 font-display text-base font-bold">{t.zuruecksetzen}</h3>
+          <PasswortZuruecksetzen email={ich.data.email} />
         </section>
         <section
           id="zwei-faktor"

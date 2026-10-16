@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { QrCode } from "./Sicherheit";
+import { SpracheAnbieter } from "@/lib/i18n/Kontext";
+
+import { PasswortZuruecksetzen, QrCode } from "./Sicherheit";
 
 describe("QrCode", () => {
   it("draws one square per dark module inside a quiet zone", () => {
@@ -12,5 +14,20 @@ describe("QrCode", () => {
     expect(html).toContain('x="4" y="4"');
     expect(html).not.toContain('x="5" y="4"');
     expect(html).toContain('aria-label="QR-Code für die Authenticator-App"');
+  });
+});
+
+describe("PasswortZuruecksetzen", () => {
+  it("offers a reset button in German and English", () => {
+    const de = renderToStaticMarkup(<PasswortZuruecksetzen email="anna@example.org" />);
+    expect(de).toContain("Passwort zurücksetzen");
+    expect(de).toContain('type="button"');
+    const en = renderToStaticMarkup(
+      <SpracheAnbieter sprache="en">
+        <PasswortZuruecksetzen email="anna@example.org" />
+      </SpracheAnbieter>,
+    );
+    expect(en).toContain("Reset password");
+    expect(en).not.toContain("zurücksetzen");
   });
 });

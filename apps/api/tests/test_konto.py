@@ -196,6 +196,78 @@ def test_reset_requests_are_limited(api: Api, post: list[Any]) -> None:
     assert len(_resets(post)) == 3
 
 
+# --- reset link from the account settings ------------------------------------------------------
+
+
+def test_settings_reset_mails_a_link_to_the_own_address(api: Api, post: list[Any]) -> None:
+    a = api.user("anna@example.org")
+    zweit, _ = login(api, "anna@example.org")
+    r = a.post("/api/v1/konto/passwort-zuruecksetzen")
+    assert r.status_code == 202 and r.json() == {"gesendet": True}
+    (m,) = _resets(post)
+    assert m["To"] == "anna@example.org"
+    neu = "ein-ganz-neues-passwort"
+    c = api.client()
+    assert (
+        c.post(
+            "/api/v1/auth/passwort-neu", json={"token": _link(post), "passwort": neu}
+        ).status_code
+        == 200
+    )
+    # The link ends every session, as in the forgotten-password flow.
+    assert a.get("/api/v1/auth/ich").status_code == 401
+    assert zweit.get("/api/v1/auth/ich").status_code == 401
+    assert login(api, "anna@example.org")[1].status_code == 401
+    assert login(api, "anna@example.org", passwort=neu)[1].status_code == 200
+
+
+def test_settings_reset_reaches_only_the_callers_account(api: Api, post: list[Any]) -> None:
+    """CLAUDE.md rule 9: user B can neither send A a link nor reset A's password."""
+    api.user("anna@example.org")
+    b = api.user("bert@example.org")
+    # The route takes no address or ID; whatever B sends, the link goes to B.
+    r = b.post("/api/v1/konto/passwort-zuruecksetzen", json={"email": "anna@example.org"})
+    assert r.status_code == 202
+    (m,) = _resets(post)
+    assert m["To"] == "bert@example.org"
+    neu = "ein-ganz-neues-passwort"
+    api.client().post("/api/v1/auth/passwort-neu", json={"token": _link(post), "passwort": neu})
+    assert login(api, "anna@example.org")[1].status_code == 200
+    assert login(api, "anna@example.org", passwort=neu)[1].status_code == 401
+    assert login(api, "bert@example.org", passwort=neu)[1].status_code == 200
+
+
+def test_settings_reset_needs_a_session_and_is_limited(api: Api, post: list[Any]) -> None:
+    a = api.user("anna@example.org")
+    assert api.client().post("/api/v1/konto/passwort-zuruecksetzen").status_code == 401
+    token = a.post("/api/v1/tokens", json={"name": "ci"}).json()["token"]
+    r = api.client(base_url="https://api.luibui.com").post(
+        "/api/v1/konto/passwort-zuruecksetzen", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert r.status_code in (401, 403)
+    # The limit is shared with the forgotten-password form.
+    api.client().post("/api/v1/auth/passwort-vergessen", json={"email": "anna@example.org"})
+    for _ in range(2):
+        assert a.post("/api/v1/konto/passwort-zuruecksetzen").status_code == 202
+    r = a.post("/api/v1/konto/passwort-zuruecksetzen")
+    assert r.status_code == 429 and r.json()["detail"]["code"] == "zu_viele_mails"
+    assert len(_resets(post)) == 3
+
+
+def test_settings_reset_reports_a_failed_mail(api: Api, post: list[Any]) -> None:
+    a = api.user("anna@example.org")
+
+    def kaputt(*args: Any, **kwargs: Any) -> None:
+        raise mail.MailError("down")
+
+    import luibui_api.routes.konto as konto
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(konto, "reset_mail_senden", kaputt)
+        r = a.post("/api/v1/konto/passwort-zuruecksetzen")
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "mail_fehlgeschlagen"
+
+
 def test_export_is_streamed_and_intact(api: Api, tmp_path: Path) -> None:
     import os
 

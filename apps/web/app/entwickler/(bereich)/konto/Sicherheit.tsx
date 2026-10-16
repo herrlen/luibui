@@ -34,6 +34,11 @@ const TEXT = zweisprachig({
     ungueltig: "Keine gültige E-Mail-Adresse.",
     neueEmail: "Neue E-Mail-Adresse",
     linkSchicken: "Link an die neue Adresse schicken",
+    zuruecksetzenText:
+      "Aktuelles Passwort nicht mehr zur Hand? Wir schicken dir einen Link an deine E-Mail-Adresse, mit dem du ein neues festlegst. Danach bist du auf allen Geräten abgemeldet.",
+    zuruecksetzen: "Passwort zurücksetzen",
+    zuruecksetzenGesendet: (adresse: string) =>
+      `Ein Link ist an ${adresse} unterwegs. Er gilt eine Stunde. Schau auch im Spam-Ordner nach.`,
   },
   en: {
     qr: "QR code for the authenticator app",
@@ -61,6 +66,11 @@ const TEXT = zweisprachig({
     ungueltig: "Not a valid email address.",
     neueEmail: "New email address",
     linkSchicken: "Send link to the new address",
+    zuruecksetzenText:
+      "Current password no longer at hand? We send a link to your email address to set a new one. Afterwards you are logged out on all devices.",
+    zuruecksetzen: "Reset password",
+    zuruecksetzenGesendet: (adresse: string) =>
+      `A link is on its way to ${adresse}. It is valid for one hour. Please also check your spam folder.`,
   },
 });
 
@@ -273,6 +283,41 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
         {t.passwortAendern}
       </button>
     </form>
+  );
+}
+
+/** Reset link to the account's own address, for when the current password is gone. */
+export function PasswortZuruecksetzen({ email }: { email: string }) {
+  const t = TEXT[useSprache()];
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [gesendet, setGesendet] = useState(false);
+  const [laeuft, setLaeuft] = useState(false);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">{t.zuruecksetzenText}</p>
+      <Meldung text={fehler} />
+      {gesendet ? (
+        <p role="status" className="text-sm text-gruen">
+          {t.zuruecksetzenGesendet(email)}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        disabled={laeuft}
+        className={`${KNOPF} border border-linie-stark`}
+        onClick={async () => {
+          setLaeuft(true);
+          setFehler(null);
+          setGesendet(false);
+          const r = await senden<{ gesendet: boolean }>("/konto/passwort-zuruecksetzen", "POST");
+          setLaeuft(false);
+          if (r.ok) setGesendet(true);
+          else setFehler(r.fehler.text);
+        }}
+      >
+        {t.zuruecksetzen}
+      </button>
+    </div>
   );
 }
 

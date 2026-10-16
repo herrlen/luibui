@@ -2659,3 +2659,36 @@ fest, alle Texte als Literale, Datumsformat fest `de-DE`).
   Engine bleiben in der englischen Oberfläche Deutsch. Sauber wäre ein `Accept-Language`-fähiger Text
   in der API; nicht Teil dieses Tasks.
 - Mails (Bestätigung, Passwort, Benachrichtigungen) sind weiter nur Deutsch.
+
+## 2026-10-16 – AUTH-1: Passwort zurücksetzen im Konto
+
+**Auftrag (Len):** Jeder Nutzer hat E-Mail-Anmeldung und Passwort; wer über einen Link hereinkommt,
+setzt ein Passwort; in den Einstellungen gibt es „Passwort zurücksetzen“.
+
+**Bestand geprüft – kein Weg führt zu einem Konto ohne Passwort:**
+- `users.password_hash` ist `NOT NULL` (Migration 0001); `POST /auth/registrieren` ist der einzige Ort,
+  an dem ein Konto entsteht, und verlangt ein Passwort (12–256 Zeichen).
+- Einen Anmelde-Link (Magic Link) oder Einladungen gibt es nicht. Anmeldung nur mit E-Mail und Passwort
+  (plus Code bei Zwei-Faktor).
+- Bestätigungslink (`/auth/bestaetigen`) und Adresswechsel (`/auth/email-bestaetigen`) bestätigen nur
+  und melden niemanden an. Der Passwort-Link (`/auth/passwort-neu`) setzt ein Passwort und beendet alle
+  Sitzungen. Eine erzwungene „Passwort festlegen“-Seite ist deshalb nicht nötig und wurde nicht gebaut.
+- Konto > „Passwort ändern“ (aktuelles + neues Passwort, ggf. Code) gab es schon (S2-10).
+
+**Neu:**
+- `POST /api/v1/konto/passwort-zuruecksetzen`: schickt einen Passwort-Link an die eigene, gespeicherte
+  Adresse. Nur mit Browser-Sitzung (kein API-Token), ohne Passwort, nimmt keine Adresse und keine ID
+  entgegen. Limit gemeinsam mit „Passwort vergessen“ (3 pro Stunde je Adresse), sonst 429
+  `zu_viele_mails`; scheitert die Mail, 503 `mail_fehlgeschlagen`. Link und Wirkung wie beim
+  vergessenen Passwort (60 Minuten, einmal, danach alle Sitzungen beendet, Zwei-Faktor bleibt).
+  Token und Mail kommen aus denselben Helfern (`reset_link_anlegen`, `reset_mail_senden` in
+  `routes/auth.py`); der Link steht nie im Log, gespeichert ist nur sein SHA-256.
+- Konto > Abschnitt „Passwort ändern“: darunter „Passwort zurücksetzen“ mit Knopf, auf Deutsch und
+  Englisch (`PasswortZuruecksetzen` in `konto/Sicherheit.tsx`).
+- Tests: Link an die eigene Adresse, alle Sitzungen enden; Nutzer B kann weder A einen Link schicken
+  noch A's Passwort setzen (Regel 9); ohne Sitzung 401, mit API-Token abgelehnt; Limit geteilt mit
+  „Passwort vergessen“; Mailfehler 503. Web: Knopf in beiden Sprachen.
+
+**Offen:**
+- `apps/worker/tests/test_runner.py::test_timeout_kills_the_whole_process_group` schlägt in der
+  Cloud-Sandbox auch ohne diese Änderung fehl (Enkelprozess als Zombie ohne Init); nicht verändert.

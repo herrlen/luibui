@@ -253,6 +253,35 @@ class PasswortNeu(BaseModel):
     passwort: Passwort
 
 
+def reset_link_anlegen(db: DbSession, user: User) -> str:
+    """Store a one-time reset token for ``user`` and return the link secret (not committed)."""
+    secret = new_secret()
+    db.add(
+        EmailToken(
+            owner_id=user.id,
+            secret_hash=sha256_hex(secret),
+            zweck="passwort",
+            expires_at=datetime.now(UTC) + timedelta(minutes=RESET_MINUTEN),
+        )
+    )
+    audit(db, user.id, "konto.passwort_link_angefordert", "user", user.id)
+    return secret
+
+
+def reset_mail_senden(email: str, secret: str) -> None:
+    """Mail the reset link. Raises ``mail.MailError``; the secret never goes to a log."""
+    link = f"{get_settings().app_origin}/passwort-neu?token={secret}"
+    mail.senden(
+        email,
+        "luibui: Neues Passwort festlegen",
+        "Hallo,\n\nfür dein luibui-Konto wurde ein neues Passwort angefordert. Mit diesem Link "
+        f"legst du es fest:\n\n{link}\n\nDer Link gilt {RESET_MINUTEN} Minuten und nur "
+        "einmal. Danach bist du auf allen Geräten abgemeldet.\n\nHast du das nicht "
+        "angefordert, ignoriere diese Mail; dein Passwort bleibt unverändert.\n\n"
+        "-- \nluibui · luibui.com · Diese Mail wurde automatisch verschickt.\n",
+    )
+
+
 @router.post("/passwort-vergessen", status_code=status.HTTP_202_ACCEPTED)
 def passwort_vergessen(body: PasswortVergessen, request: Request, db: DbSession) -> dict[str, str]:
     """Always the same answer, whether the account exists or not (no address probing)."""
@@ -267,29 +296,11 @@ def passwort_vergessen(body: PasswortVergessen, request: Request, db: DbSession)
     user = db.scalar(select(User).where(func.lower(User.email) == email))
     if user is None:
         return antwort
-    secret = new_secret()
-    db.add(
-        EmailToken(
-            owner_id=user.id,
-            secret_hash=sha256_hex(secret),
-            zweck="passwort",
-            expires_at=datetime.now(UTC) + timedelta(minutes=RESET_MINUTEN),
-        )
-    )
-    audit(db, user.id, "konto.passwort_link_angefordert", "user", user.id)
+    secret = reset_link_anlegen(db, user)
     db.commit()
-    link = f"{get_settings().app_origin}/passwort-neu?token={secret}"
     # Same answer when the mail fails; the user can ask again.
     with contextlib.suppress(mail.MailError):
-        mail.senden(
-            user.email,
-            "luibui: Neues Passwort festlegen",
-            "Hallo,\n\nfür dein luibui-Konto wurde ein neues Passwort angefordert. Mit diesem Link "
-            f"legst du es fest:\n\n{link}\n\nDer Link gilt {RESET_MINUTEN} Minuten und nur "
-            "einmal. Danach bist du auf allen Geräten abgemeldet.\n\nHast du das nicht "
-            "angefordert, ignoriere diese Mail; dein Passwort bleibt unverändert.\n\n"
-            "-- \nluibui · luibui.com · Diese Mail wurde automatisch verschickt.\n",
-        )
+        reset_mail_senden(user.email, secret)
     return antwort
 
 

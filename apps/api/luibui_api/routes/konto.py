@@ -48,6 +48,9 @@ from luibui_api.routes.auth import (
     bestaetigung_limiter,
     email_normalisieren,
     login_limiter,
+    reset_limiter,
+    reset_link_anlegen,
+    reset_mail_senden,
 )
 from luibui_api.security import (
     PASSWORD_MAX,
@@ -133,6 +136,35 @@ def passwort_aendern(
     audit(db, user.id, "konto.passwort_geaendert", "user", user.id)
     db.commit()
     return {"geaendert": True}
+
+
+@router.post("/passwort-zuruecksetzen", status_code=status.HTTP_202_ACCEPTED)
+def passwort_zuruecksetzen(caller: SessionCaller, db: DbSession) -> dict[str, bool]:
+    """Mail a reset link to the account's own address, for a user who no longer knows the
+    current password but is still logged in. Needs a browser session, no password: the link only
+    ever goes to the stored address. Shares the limit with ``/auth/passwort-vergessen``. Setting
+    the new password via the link ends every session, like the forgotten-password flow."""
+    user = db.merge(caller.user)
+    limiter = reset_limiter()
+    keys = (f"email:{user.email.lower()}", f"user:{user.id}")
+    if limiter.blocked(*keys):
+        raise fehler(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "zu_viele_mails",
+            "Höchstens drei Mails pro Stunde. Bitte schau auch im Spam-Ordner nach.",
+        )
+    limiter.hit(*keys)
+    secret = reset_link_anlegen(db, user)
+    db.commit()
+    try:
+        reset_mail_senden(user.email, secret)
+    except mail.MailError:
+        raise fehler(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "mail_fehlgeschlagen",
+            "Die Mail konnte gerade nicht verschickt werden. Bitte später erneut.",
+        ) from None
+    return {"gesendet": True}
 
 
 class EmailAendern(Nachweis):

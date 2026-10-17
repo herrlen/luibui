@@ -2803,3 +2803,25 @@ Rolle mit den Rechten von `luibui_ops`.
 - Die API bleibt Superuser (eigene Eigentümerrolle wäre ein größerer Umbau).
 - Frage: Ist `5432:5432/tcp` am postgres-Container bei mittwald von außen erreichbar? Wenn ja und
   nicht nötig: entfernen.
+
+## 2026-10-17 – SEC-4: Entpacken und Git-Klon im Kindprozess ohne Geheimnisse
+
+**Anlass:** Befund 4. Im Code bestätigt: `uploads._intake` entpackte ZIP/tar mit `zipfile`/`tarfile`
+und kopierte den Git-Arbeitsbaum im API-Prozess, der `MASTER_KEY`, `REGISTER_SIGNING_KEY`, den
+Datenbank-Zugang und PayPal-Schlüssel hält; `herkunft.pruefen` klonte ebenso.
+
+**Neu:** `luibui_api/intake_prozess.py` ruft `python -I -m luibui_api.intake_kind` auf: Umgebung nur
+`PATH`, `HOME`/`TMPDIR` (eigener, danach gelöschter Ordner), `LANG`/`LC_ALL`/`TZ`; eigene
+Prozessgruppe, bei Zeitlimit (Entpacken 120 s, Klon wie bisher + 30 s) samt git getötet. Der
+Kindprozess ruft dieselben Engine-Funktionen (`extract_archive`, `clone_into`, `tag_commits`),
+also dieselben Limits; Ablehnungen kommen mit Grund und Pfad zurück. Absturz oder Zeitlimit:
+422 `entpacken_fehlgeschlagen` bzw. `git_fehler`, bei der Herkunftsprüfung „nicht prüfbar“.
+Die API setzt sich beim Start `PR_SET_DUMPABLE=0`, damit der Kindprozess (gleiche UID) ihre
+Umgebung nicht über `/proc` liest.
+
+**Tests:** `test_intake_prozess.py` (Umgebung ohne Geheimnisse, Entpacken, Ablehnung mit Grund und
+Pfad, ungültige URL, Absturz, Zeitlimit); API-Tests komplett grün (Uploads gehen jetzt durch den
+Kindprozess).
+
+**Offen:** Der Kindprozess hat Netz (Klon) und dieselbe UID; Namensräume wie im Worker (ADR-002)
+wären möglich, sobald das auf mittwald bestätigt ist.

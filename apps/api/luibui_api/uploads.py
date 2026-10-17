@@ -21,6 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.requests import ClientDisconnect
 
+from luibui_api.intake_prozess import IntakeProzessError, clone_into, extract_archive
 from luibui_api.models import Job, Project, ProjectVersion, Scan, StoredFile
 from luibui_api.settings import get_settings
 from luibui_api.storage import blob_store, new_storage_key, project_data_key
@@ -29,10 +30,9 @@ from luibui_scan.intake import (
     accept_file,
     accept_selection,
     accept_text,
-    extract_archive,
     rejection_finding,
 )
-from luibui_scan.intake.safe_git import GitError, clone_into
+from luibui_scan.intake.safe_git import GitError
 from luibui_scan.inventory import Inventory, build_inventory
 from luibui_scan.malware import known_malware
 from luibui_scan.models import ScanArt
@@ -81,7 +81,7 @@ def _intake(upload: Upload, root: Path, scratch_root: Path) -> _Intake:
             return _Intake(cloned.commit, tuple(cloned.symlinks))
         except ValueError as exc:
             raise _unprocessable("ungueltige_url", str(exc)) from None
-        except GitError:
+        except (GitError, IntakeProzessError):
             raise _unprocessable(
                 "git_fehler", "Repository nicht erreichbar, nicht öffentlich oder zu langsam."
             ) from None
@@ -106,7 +106,12 @@ def _intake(upload: Upload, root: Path, scratch_root: Path) -> _Intake:
     try:
         with archive.open("xb") as out:
             shutil.copyfileobj(src, out, 1024 * 1024)
+        # In a child process without secrets (intake_prozess), with the engine's limits.
         extract_archive(archive, root)
+    except IntakeProzessError:
+        raise _unprocessable(
+            "entpacken_fehlgeschlagen", "Das Archiv ließ sich nicht entpacken."
+        ) from None
     finally:
         archive.unlink(missing_ok=True)
     return _Intake()

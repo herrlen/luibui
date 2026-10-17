@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from luibui_api import errors
+from luibui_api import errors, intake_prozess
 from luibui_api.nachpruefung import Nachpruefer
 from luibui_api.routes import (
     auth,
@@ -43,6 +43,10 @@ async def _lebenszeit(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    if settings.luibui_env is not Environment.TEST:
+        # Child processes for unpacking and Git (intake_prozess) run with our UID; they must not
+        # read MASTER_KEY & co. from /proc/<api>/environ.
+        intake_prozess.schuetzen()
     app = FastAPI(
         lifespan=_lebenszeit,
         title="luibui API",

@@ -8,7 +8,8 @@ the repository (tests, CI) are fine. If the Git project was checked at exactly t
 tag, nothing needs to be cloned.
 
 The result never blocks publishing (Len, 2026-10-03); it goes into the signed statement and is
-shown on the package page. The clone goes through ``safe_git`` like any Git check.
+shown on the package page. The clone goes through ``safe_git`` like any Git check, in a child
+process without the API's secrets (``intake_prozess``).
 """
 
 import shutil
@@ -16,9 +17,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from luibui_api.intake_prozess import IntakeProzessError, clone_into, tag_commits
 from luibui_api.settings import get_settings
 from luibui_scan.intake.errors import IntakeRejectedError
-from luibui_scan.intake.safe_git import GitError, canonical_url, clone_into, tag_commits
+from luibui_scan.intake.safe_git import GitError, canonical_url
 
 UEBEREINSTIMMEND = "uebereinstimmend"
 ABWEICHEND = "abweichend"
@@ -86,7 +88,7 @@ def pruefen(
     tags = [f"v{version}", version]
     try:
         gefunden = tag_commits(repo, tags, work)
-    except (GitError, ValueError):
+    except (GitError, ValueError, IntakeProzessError):
         return {
             **ergebnis,
             "status": NICHT_PRUEFBAR,
@@ -108,7 +110,7 @@ def pruefen(
     try:
         clone_into(repo, root, tmp, tag=tag, timeout=KLON_ZEITLIMIT)
         abweichend = _vergleichen(dateien, root)
-    except (GitError, ValueError, IntakeRejectedError):
+    except (GitError, ValueError, IntakeRejectedError, IntakeProzessError):
         return {
             **ergebnis,
             "status": NICHT_PRUEFBAR,

@@ -2721,3 +2721,21 @@ darunter „Link senden“, sichtbare Rückmeldung bei jedem Fehlversuch, Passwo
 
 **Tests:** `pnpm lint`, `pnpm test` (83) grün; `apps/api/tests/test_auth.py` gegen Postgres 34 grün,
 ruff und mypy sauber.
+
+## 2026-10-17 – LEGAL-1: Datenschutzerklärung nach I18N-1 und AUTH-1
+
+**Warum:** Abschnitt 8 sagte „luibui.com setzt keine Cookies“. Seit I18N-1 setzt der Umschalter
+„DE | EN“ auf beiden Hosts `luibui_sprache` (`lib/i18n/umschalten.ts`). Len hat die Vorschläge freigegeben.
+
+**Geändert (`apps/web/components/recht/Datenschutz.tsx`):**
+- Stand 17. Oktober 2026.
+- Abschnitt 8: luibui.com setzt von sich aus keine Cookies, nur auf Wahl der Sprache. Neuer Absatz zu
+  `luibui_sprache`: nur `de`/`en`, ein Jahr, `Domain=luibui.com` (luibui.com und Subdomains), HttpOnly,
+  Secure, SameSite=Lax. Beide Cookies einwilligungsfrei nach § 25 Abs. 2 Nr. 2 TDDDG, sonst keine.
+- Abschnitt 5: Link für ein neues Passwort auch angemeldet über „Konto“ → „Passwort zurücksetzen“
+  (`POST /konto/passwort-zuruecksetzen`); die Grenze von drei je Stunde gilt für beide Wege zusammen
+  (gemeinsamer Schlüssel `email:` in `reset_limiter()`).
+
+**Offen:**
+- `Secure` hängt an `x-forwarded-proto` des Proxys. In der Produktion im Browser bestätigen.
+- Der Text ist nicht anwaltlich geprüft.

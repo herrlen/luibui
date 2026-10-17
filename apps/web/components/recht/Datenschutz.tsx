@@ -5,7 +5,7 @@ import { KONTAKT, Rechtstext, Zeilen } from "./Rechtstext";
 export function Datenschutz() {
   const mail = <a href={`mailto:${KONTAKT}`}>{KONTAKT}</a>;
   return (
-    <Rechtstext titel="Datenschutzerklärung" stand="15. Oktober 2026">
+    <Rechtstext titel="Datenschutzerklärung" stand="17. Oktober 2026">
       <section>
         <h2>1. Verantwortlicher</h2>
         <p>
@@ -88,7 +88,8 @@ export function Datenschutz() {
         <p>
           Mit der Registrierung entsteht ein Konto. Grundlage ist die Erfüllung des Nutzungsverhältnisses (Art. 6 Abs.
           1 lit. b DSGVO), soweit unten nichts anderes steht. Wir verschicken nur die Mails mit dem Bestätigungslink
-          und, wenn du es anforderst, mit dem Link für ein neues Passwort, keine Werbung und keine Newsletter.
+          und, wenn du es anforderst (über „Passwort vergessen“ oder angemeldet unter „Konto“ mit „Passwort
+          zurücksetzen“), mit dem Link für ein neues Passwort, keine Werbung und keine Newsletter.
         </p>
         <Zeilen
           zeilen={[
@@ -99,7 +100,7 @@ export function Datenschutz() {
             ],
             [
               "Link für ein neues Passwort",
-              "Nur auf deine Anforderung. Gespeichert wird nur ein Prüfwert (SHA-256) des Links; er gilt eine Stunde und nur einmal, höchstens drei Anforderungen pro Stunde. Ob es zu einer Adresse ein Konto gibt, verrät die Antwort nicht.",
+              "Nur auf deine Anforderung. Gespeichert wird nur ein Prüfwert (SHA-256) des Links; er gilt eine Stunde und nur einmal, höchstens drei Anforderungen pro Stunde, beide Wege zusammengezählt. Ob es zu einer Adresse ein Konto gibt, verrät die Antwort nicht.",
             ],
             [
               "Guthaben",
@@ -207,14 +208,25 @@ export function Datenschutz() {
       <section>
         <h2>8. Cookies</h2>
         <p>
-          <strong>luibui.com</strong> setzt keine Cookies und speichert nichts auf deinem Gerät.
+          <strong>luibui.com</strong> setzt von sich aus keine Cookies. Nur wenn du über „DE | EN“ eine Sprache wählst, setzen
+          wir das Cookie <code>luibui_sprache</code> (siehe unten).
         </p>
         <p>
-          <strong>app.luibui.com</strong> setzt genau ein Cookie, sobald du dich anmeldest: <code>__Host-luibui_session</code>.
-          Es enthält dein Sitzungstoken, gilt 14 Tage, ist für Skripte im Browser nicht lesbar (HttpOnly), wird nur über
-          HTTPS übertragen (Secure), gilt nur für app.luibui.com und wird nicht an fremde Seiten mitgeschickt
-          (SameSite=Lax). Beim Abmelden wird es gelöscht. Es ist nach § 25 Abs. 2 Nr. 2 TDDDG einwilligungsfrei, weil
-          ohne es keine Anmeldung möglich ist. Deshalb gibt es kein Einwilligungsbanner.
+          <strong>app.luibui.com</strong> setzt für die Anmeldung genau ein Cookie, sobald du dich anmeldest:{" "}
+          <code>__Host-luibui_session</code>. Es enthält dein Sitzungstoken, gilt 14 Tage, ist für Skripte im Browser nicht
+          lesbar (HttpOnly), wird nur über HTTPS übertragen (Secure), gilt nur für app.luibui.com und wird nicht an fremde
+          Seiten mitgeschickt (SameSite=Lax). Beim Abmelden wird es gelöscht.
+        </p>
+        <p>
+          <code>luibui_sprache</code> merkt sich, ob du die Seiten auf Deutsch oder Englisch sehen willst. Es enthält nur „de“
+          oder „en“, keine Kennung, und wird nur gesetzt, wenn du die Sprache umschaltest. Es gilt ein Jahr, für luibui.com und
+          seine Subdomains gemeinsam, ist für Skripte nicht lesbar (HttpOnly), wird nur über HTTPS übertragen (Secure) und nicht
+          an fremde Seiten mitgeschickt (SameSite=Lax).
+        </p>
+        <p>
+          Beide Cookies sind nach § 25 Abs. 2 Nr. 2 TDDDG einwilligungsfrei: ohne das Sitzungscookie ist keine Anmeldung
+          möglich, und das Sprachcookie setzen wir nur auf deine ausdrückliche Wahl, um die Seiten in der gewünschten Sprache
+          auszuliefern. Weitere Cookies gibt es nicht. Deshalb gibt es kein Einwilligungsbanner.
         </p>
       </section>
 

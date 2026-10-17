@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from luibui_api.auth import COOKIE
+from luibui_api.routes.auth import REGISTRIERT
 
 from .conftest import Api
 
@@ -21,10 +22,12 @@ def login(api: Api, email: str, passwort: str = PW, **extra: str):  # type: igno
 # --- registration and login ------------------------------------------------------------------
 
 
-def test_register_sets_host_only_cookie(api: Api) -> None:
+def test_register_answers_without_a_session_and_login_sets_host_only_cookie(api: Api) -> None:
     c = api.client()
     r = c.post("/api/v1/auth/registrieren", json={"email": " Anna@Example.org ", "passwort": PW})
-    assert r.status_code == 201
+    assert r.status_code == 202 and "set-cookie" not in r.headers
+    assert c.get("/api/v1/auth/ich").status_code == 401
+    r = c.post("/api/v1/auth/anmelden", json={"email": "anna@example.org", "passwort": PW})
     assert r.json()["email"] == "anna@example.org"
     cookie = r.headers["set-cookie"]
     assert cookie.startswith(f"{COOKIE}=")
@@ -47,12 +50,33 @@ def test_register_validation(api: Api, body: dict[str, str]) -> None:
     assert api.client().post("/api/v1/auth/registrieren", json=body).status_code == 422
 
 
-def test_duplicate_email_ignores_case(api: Api) -> None:
+def test_registration_does_not_reveal_known_addresses(
+    api: Api, monkeypatch: pytest.MonkeyPatch, _migrated: str
+) -> None:
+    """SEC-11: same answer; the known address gets a mail instead of a second account."""
+    from luibui_api.routes import auth
+
+    gesendet: list[str] = []
+    monkeypatch.setattr(auth, "schon_registriert_mail", gesendet.append)
+    auth.registrierung_limiter.cache_clear()
     api.user("anna@example.org")
-    r = api.client().post(
-        "/api/v1/auth/registrieren", json={"email": "ANNA@example.org", "passwort": PW}
+    neu = api.client().post(
+        "/api/v1/auth/registrieren", json={"email": "bert@example.org", "passwort": PW}
     )
-    assert r.status_code == 409
+    for _ in range(5):
+        alt = api.client().post(
+            "/api/v1/auth/registrieren",
+            json={"email": "ANNA@example.org", "passwort": "ein-anderes-passwort"},
+        )
+        assert (alt.status_code, alt.json()) == (neu.status_code, neu.json()) == (202, REGISTRIERT)
+        assert "set-cookie" not in alt.headers
+    assert gesendet == ["anna@example.org"] * 3  # limited per address
+    engine = create_engine(_migrated)
+    with engine.connect() as conn:
+        anzahl = conn.execute(text("SELECT count(*) FROM users")).scalar_one()
+    engine.dispose()
+    assert anzahl == 2
+    assert login(api, "anna@example.org")[1].status_code == 200  # the old password still works
 
 
 def test_password_is_stored_as_argon2(api: Api, _migrated: str) -> None:
@@ -324,7 +348,8 @@ def test_local_http_cookie_has_no_host_prefix(api: Api, monkeypatch: pytest.Monk
 
     get_settings.cache_clear()
     c = api.client("http://app.localhost:3000")
-    r = c.post("/api/v1/auth/registrieren", json={"email": "lokal@example.org", "passwort": PW})
+    c.post("/api/v1/auth/registrieren", json={"email": "lokal@example.org", "passwort": PW})
+    r = c.post("/api/v1/auth/anmelden", json={"email": "lokal@example.org", "passwort": PW})
     cookie = r.headers["set-cookie"]
     assert cookie.startswith("luibui_session=") and "Secure" not in cookie
     assert c.get("/api/v1/auth/ich").status_code == 200

@@ -21,6 +21,9 @@ const TEXT = zweisprachig({
     anlegen: "Konto anlegen",
     schon: "Schon registriert?",
     anmelden: "Anmelden",
+    unterwegs:
+      "Fast geschafft: Wir haben dir eine Mail geschickt. Bestätige darin deine Adresse und melde dich dann an. Gibt es zu der Adresse schon ein Konto, steht in der Mail, wie du hineinkommst.",
+    zurAnmeldung: "Zur Anmeldung",
   },
   en: {
     kurz: "The password needs at least 12 characters.",
@@ -34,6 +37,9 @@ const TEXT = zweisprachig({
     anlegen: "Create account",
     schon: "Already registered?",
     anmelden: "Log in",
+    unterwegs:
+      "Almost done: we have sent you an email. Confirm your address there, then log in. If the address already has an account, the email tells you how to get in.",
+    zurAnmeldung: "Go to login",
   },
 });
 
@@ -41,6 +47,20 @@ export function Registrieren() {
   const t = TEXT[useSprache()];
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
+  const [gesendet, setGesendet] = useState(false);
+  // The API answers the same for new and known addresses (SEC-11) and starts no session.
+  if (gesendet)
+    return (
+      <div className="flex flex-col gap-4" role="status">
+        <p className="text-lg">{t.unterwegs}</p>
+        <Link
+          href="/anmelden"
+          className="inline-flex h-12 w-fit items-center rounded-[10px] bg-petrol px-[22px] font-semibold text-white"
+        >
+          {t.zurAnmeldung}
+        </Link>
+      </div>
+    );
   return (
     <form method="post"
       className="flex flex-col gap-4"
@@ -50,7 +70,7 @@ export function Registrieren() {
         const f = new FormData(e.currentTarget);
         const r = await senden("/auth/registrieren", "POST", { email: f.get("email"), passwort: f.get("passwort") });
         setLaeuft(false);
-        if (r.ok) window.location.assign("/");
+        if (r.ok) setGesendet(true);
         else setFehler(r.fehler.felder?.includes("passwort") ? t.kurz : r.fehler.text);
       }}
     >

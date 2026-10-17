@@ -2825,3 +2825,18 @@ Kindprozess).
 
 **Offen:** Der Kindprozess hat Netz (Klon) und dieselbe UID; Namensräume wie im Worker (ADR-002)
 wären möglich, sobald das auf mittwald bestätigt ist.
+
+## 2026-10-17 – SEC-11: Registrierung verrät keine Konten mehr
+
+**Anlass:** Befund 5 (Aufzählung). Im Code bestätigt: `/auth/registrieren` antwortete für eine
+vergebene Adresse mit 409 `email_vergeben`, für eine neue mit 201 und Sitzung.
+
+**Neu:** Immer 202 mit demselben Hinweis, ohne Sitzung. Neue Adresse: Konto und Bestätigungslink
+wie bisher. Bekannte Adresse: Mail „Du hast schon ein Konto“ mit Links zu Anmelden und Passwort
+vergessen (höchstens drei je Stunde und Adresse), kein zweites Konto, das alte Passwort bleibt.
+Beide Wege rechnen einen Argon2-Hash und schicken eine Mail. Die Weboberfläche zeigt nach dem
+Absenden den Hinweis und „Zur Anmeldung“ statt in die Übersicht zu springen; angemeldet wird mit
+dem eben gewählten Passwort (unbestätigte Konten dürfen sich wie bisher anmelden).
+
+**Tests:** gleiche Antwort für neu und bekannt, keine Sitzung, Mail-Grenze, kein zweites Konto;
+der Test-Helfer `Api.user` registriert und meldet sich danach an. Web: lint, 83 Tests grün.

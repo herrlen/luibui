@@ -75,7 +75,7 @@ def api(_migrated: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iter
     from sqlalchemy import create_engine, text
 
     from luibui_api.main import create_app
-    from luibui_api.routes.auth import login_limiter
+    from luibui_api.routes.auth import login_limiter, registrierung_limiter
     from luibui_api.routes.quickscans import quickscan_limiter
 
     monkeypatch.setenv("DATABASE_URL", _migrated)
@@ -88,6 +88,7 @@ def api(_migrated: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iter
     (tmp_path / "scratch").mkdir()
     _clear_caches()
     login_limiter.cache_clear()
+    registrierung_limiter.cache_clear()
     quickscan_limiter.cache_clear()
     engine = create_engine(_migrated)
     with engine.begin() as conn:
@@ -103,13 +104,21 @@ class Api:
     def __init__(self, app: object) -> None:
         self.app = app
 
-    def client(self, base_url: str = APP) -> "TestClient":
+    def client(self, base_url: str = APP, ip: str = "testclient") -> "TestClient":
         from fastapi.testclient import TestClient
 
-        return TestClient(self.app, base_url=base_url, headers={"Origin": APP})  # type: ignore[arg-type]
+        return TestClient(
+            self.app,  # type: ignore[arg-type]
+            base_url=base_url,
+            headers={"Origin": APP},
+            client=(ip, 50000),
+        )
 
     def user(self, email: str, passwort: str = "ein-langes-passwort") -> "TestClient":
+        """Register (no session, SEC-11), then log in like the web UI does."""
         c = self.client()
         r = c.post("/api/v1/auth/registrieren", json={"email": email, "passwort": passwort})
-        assert r.status_code == 201, r.text
+        assert r.status_code == 202, r.text
+        r = c.post("/api/v1/auth/anmelden", json={"email": email, "passwort": passwort})
+        assert r.status_code == 200, r.text
         return c

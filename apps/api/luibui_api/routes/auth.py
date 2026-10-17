@@ -330,22 +330,62 @@ def passwort_neu(body: PasswortNeu, db: DbSession) -> dict[str, bool]:
     return {"geaendert": True}
 
 
-@router.post("/registrieren", status_code=status.HTTP_201_CREATED, dependencies=[AnnahmeOffen])
-def registrieren(body: Registrierung, response: Response, db: DbSession) -> Ich:
-    user = User(email=body.email, password_hash=hash_password(body.passwort))
-    db.add(user)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        raise fehler(
-            status.HTTP_409_CONFLICT, "email_vergeben", "Diese E-Mail ist bereits registriert"
-        ) from None
-    audit(db, user.id, "konto.registriert", "user", user.id)
-    start_session(db, response, user)
-    _bestaetigung_senden(db, user)  # a failed mail can be requested again from the overview
-    db.commit()
-    return _ich(user)
+# --- registration ------------------------------------------------------------------------------
+
+REGISTRIERT = {
+    "hinweis": "Fast geschafft: Wir haben dir eine Mail geschickt. Bestätige darin deine Adresse "
+    "und melde dich dann an."
+}
+
+
+@lru_cache
+def registrierung_limiter() -> RateLimiter:
+    """Mails to an address that already has an account: at most three per hour."""
+    return RateLimiter(3, 3600)
+
+
+def schon_registriert_mail(email: str) -> None:
+    app = get_settings().app_origin
+    mail.senden(
+        email,
+        "luibui: Du hast schon ein Konto",
+        "Hallo,\n\nmit dieser Adresse wollte eben jemand ein neues luibui-Konto anlegen. Es gibt "
+        f"aber schon eins.\n\nAnmelden: {app}/anmelden\nPasswort vergessen: "
+        f"{app}/passwort-vergessen\n\nWarst du das nicht, kannst du diese Mail ignorieren; an "
+        "deinem Konto ändert sich nichts.\n\n"
+        "-- \nluibui · luibui.com · Diese Mail wurde automatisch verschickt.\n",
+    )
+
+
+@router.post("/registrieren", status_code=status.HTTP_202_ACCEPTED, dependencies=[AnnahmeOffen])
+def registrieren(body: Registrierung, db: DbSession) -> dict[str, str]:
+    """The same answer whether the address is new or already registered (no address probing).
+
+    New address: the account (not yet logged in) and the confirmation link. Known address: a mail
+    to it that there is an account already, with links to log in and to reset the password.
+    Both take a password hash and a mail, so they also take about the same time.
+    """
+    passwort_hash = hash_password(body.passwort)
+    bekannt = db.scalar(select(User.id).where(func.lower(User.email) == body.email)) is not None
+    if not bekannt:
+        user = User(email=body.email, password_hash=passwort_hash)
+        db.add(user)
+        try:
+            db.flush()
+        except IntegrityError:  # registered in the moment between the check and the insert
+            db.rollback()
+            bekannt = True
+        else:
+            audit(db, user.id, "konto.registriert", "user", user.id)
+            _bestaetigung_senden(db, user)  # a failed mail can be requested again later
+            db.commit()
+    if bekannt:
+        limiter = registrierung_limiter()
+        if not limiter.blocked(f"email:{body.email}"):
+            limiter.hit(f"email:{body.email}")
+            with contextlib.suppress(mail.MailError):
+                schon_registriert_mail(body.email)
+    return REGISTRIERT
 
 
 @router.post("/anmelden")

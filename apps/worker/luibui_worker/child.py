@@ -10,13 +10,13 @@ import contextlib
 import importlib
 import json
 import os
-import socket
 import sys
 import traceback
 from pathlib import Path
 from typing import Any
 
 from luibui_worker.handlers import Handler, JobContext
+from luibui_worker.sandbox import IsolationError, isolate
 
 
 def load_handler(dotted: str) -> Handler:
@@ -25,46 +25,18 @@ def load_handler(dotted: str) -> Handler:
     return handler
 
 
-class IsolationError(Exception):
-    """Network isolation was required but could not be established."""
-
-
-def isolate_network() -> None:
-    """Move this process (and every scanner it starts) into an empty network namespace.
-
-    Uses an unprivileged user namespace that maps only our own uid/gid, so file access in the
-    scratch directory stays the same. Afterwards only a loopback interface exists. Required when
-    ``LUIBUI_NETZ_ISOLIEREN=1`` (worker image default); fails closed.
-    """
-    # getattr: os.unshare exists only on Linux; elsewhere isolation fails closed.
-    unshare = getattr(os, "unshare", None)
-    flags = getattr(os, "CLONE_NEWUSER", 0) | getattr(os, "CLONE_NEWNET", 0)
-    if unshare is None or not flags:
-        raise IsolationError("nur unter Linux möglich")
-    uid, gid = os.getuid(), os.getgid()
-    try:
-        unshare(flags)
-        with open("/proc/self/setgroups", "w") as f:
-            f.write("deny")
-        with open("/proc/self/uid_map", "w") as f:
-            f.write(f"{uid} {uid} 1")
-        with open("/proc/self/gid_map", "w") as f:
-            f.write(f"{gid} {gid} 1")
-    except (OSError, AttributeError) as exc:
-        raise IsolationError(type(exc).__name__) from None
-    interfaces = {name for _, name in socket.if_nameindex()}
-    if interfaces - {"lo"}:
-        raise IsolationError("Netzwerkschnittstellen vorhanden")
-
-
 def main() -> int:
-    if os.environ.get("LUIBUI_NETZ_ISOLIEREN") == "1":
-        try:
-            isolate_network()
-        except IsolationError:
-            json.dump({"ok": False, "error": "Netzisolation nicht möglich"}, sys.stdout)
-            return 1
     request: dict[str, Any] = json.load(sys.stdin)
+    if os.environ.get("LUIBUI_NETZ_ISOLIEREN") == "1":
+        # Network, mounts, PID namespace, capabilities, seccomp (sandbox.py, ADR-002). Fails
+        # closed. Returns only in PID 1 of the job's PID namespace.
+        werkzeug = request.get("werkzeug")
+        try:
+            isolate(Path(request["scratch"]), Path(werkzeug) if werkzeug else None)
+        except IsolationError as exc:
+            print(f"isolation failed: {exc}", file=sys.stderr)
+            json.dump({"ok": False, "error": "Isolation nicht möglich"}, sys.stdout)
+            return 1
     fd = request.get("fortschritt_fd")
     kanal = os.fdopen(fd, "w", buffering=1, encoding="utf-8") if isinstance(fd, int) else None
 

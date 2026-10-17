@@ -2,7 +2,10 @@
 
 - empty environment: no DATABASE_URL, no secrets
 - own session / process group: on timeout the whole group is killed, scanner subprocesses included
-- working directory is the job's scratch directory
+- working directory is the job's scratch directory; next to it a private tool directory
+  (``<job-id>.werkzeug``) for the scanners' HOME and temp files, removed afterwards
+- with ``LUIBUI_NETZ_ISOLIEREN=1`` the child isolates itself (sandbox.py, ADR-002) and this
+  process is made undumpable first, so the child cannot read its environment
 - progress: the child writes JSON lines to a pipe of its own; the parent checks every message
   (known keys, bounded numbers, short printable title) before passing it on, since the child
   handles hostile packages
@@ -22,6 +25,9 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from luibui_worker.sandbox import make_undumpable
+from luibui_worker.scratch import remove_scratch
+
 log = logging.getLogger(__name__)
 
 CHILD_ENV_KEEP = (
@@ -38,6 +44,7 @@ CHILD_ENV_KEEP = (
     "LUIBUI_PRESIDIO_PYTHON",
     "LUIBUI_YARA",
     "LUIBUI_NETZ_ISOLIEREN",
+    "LUIBUI_NUR_LESEN",
 )
 """Only non-secret settings reach the child: locale and where rules and scanners are."""
 
@@ -57,13 +64,19 @@ class RunResult:
     """Short, content-free description suitable for the jobs table."""
 
 
-def child_env(scratch: Path) -> dict[str, str]:
+def werkzeug_path(scratch: Path) -> Path:
+    return scratch.with_name(scratch.name + ".werkzeug")
+
+
+def child_env(scratch: Path, werkzeug: Path | None = None) -> dict[str, str]:
     env = {k: os.environ[k] for k in CHILD_ENV_KEEP if k in os.environ}
+    if werkzeug is not None:
+        env["LUIBUI_WERKZEUG_ORDNER"] = str(werkzeug)
     env["PATH"] = os.pathsep.join(
         [str(Path(sys.executable).parent), "/usr/local/bin", "/usr/bin", "/bin"]
     )
-    env["HOME"] = str(scratch)
-    env["TMPDIR"] = str(scratch)
+    # Scanners' own files stay out of the scanned directory.
+    env["HOME"] = env["TMPDIR"] = str(werkzeug or scratch)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
 
@@ -82,6 +95,19 @@ def _kill_group(proc: subprocess.Popen[bytes], grace: float) -> None:
             return
         except subprocess.TimeoutExpired:
             continue
+
+
+def _reap_orphans() -> None:
+    """As PID 1 of the container, collect jobs' processes that were reparented to us."""
+    if os.getpid() != 1:
+        return
+    while True:
+        try:
+            pid, _ = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if pid == 0:
+            return
 
 
 MAX_MELDUNGEN = 200
@@ -129,6 +155,41 @@ def run_in_child(
     max_result_bytes: int = 20 * 1024 * 1024,
     fortschritt: Callable[[dict[str, Any]], None] | None = None,
 ) -> RunResult:
+    if os.environ.get("LUIBUI_NETZ_ISOLIEREN") == "1":
+        try:
+            undumpable = make_undumpable()
+        except OSError:
+            undumpable = False
+        if not undumpable:
+            return RunResult(Outcome.FAILED, error="Isolation nicht möglich")
+    werkzeug = werkzeug_path(scratch)
+    remove_scratch(werkzeug)
+    werkzeug.mkdir(mode=0o700)
+    try:
+        return _run(
+            handler, job_id, kind, payload, scratch, werkzeug, timeout, kill_grace,
+            max_result_bytes, fortschritt,
+        )  # fmt: skip
+    finally:
+        try:
+            remove_scratch(werkzeug)
+        except OSError:
+            log.exception("tool directory could not be removed")
+        _reap_orphans()
+
+
+def _run(
+    handler: str,
+    job_id: str,
+    kind: str,
+    payload: dict[str, Any],
+    scratch: Path,
+    werkzeug: Path,
+    timeout: float,
+    kill_grace: float,
+    max_result_bytes: int,
+    fortschritt: Callable[[dict[str, Any]], None] | None,
+) -> RunResult:
     lesen, schreiben = os.pipe()
     request = json.dumps(
         {
@@ -137,6 +198,7 @@ def run_in_child(
             "kind": kind,
             "payload": payload,
             "scratch": str(scratch),
+            "werkzeug": str(werkzeug),
             "fortschritt_fd": schreiben,
         }
     ).encode()
@@ -147,7 +209,7 @@ def run_in_child(
             stdout=subprocess.PIPE,
             stderr=None,
             cwd=scratch,
-            env=child_env(scratch),
+            env=child_env(scratch, werkzeug),
             start_new_session=True,
             close_fds=True,
             pass_fds=(schreiben,),

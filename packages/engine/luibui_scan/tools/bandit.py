@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from luibui_scan.tools import ToolError
+from luibui_scan.tools import ToolError, werkzeug_ordner
 
 TIMEOUT_SECONDS = 90
 NIE_VORHANDEN = "/luibui-keine-ausnahme"
@@ -47,7 +47,7 @@ def scan(root: Path, rules: Path, timeout: float = TIMEOUT_SECONDS) -> list[Tref
         "-x", NIE_VORHANDEN,
     ]  # fmt: skip
     try:
-        with tempfile.TemporaryDirectory(dir=root.parent, prefix=".bandit-") as home:
+        with tempfile.TemporaryDirectory(dir=werkzeug_ordner(root), prefix=".bandit-") as home:
             proc = subprocess.run(  # noqa: S603 - fixed argv, no shell
                 argv,
                 env={"PATH": "/usr/bin:/bin", "HOME": home, "LANG": "C.UTF-8"},

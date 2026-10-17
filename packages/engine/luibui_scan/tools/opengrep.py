@@ -19,7 +19,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from luibui_scan.tools import ToolError
+from luibui_scan.tools import ToolError, werkzeug_ordner
 
 TIMEOUT_SECONDS = 150
 """The whole intensive job has 300 s (uploads.py); gitleaks and Bandit need their share."""
@@ -86,7 +86,7 @@ def scan(root: Path, rules: Path, timeout: float = TIMEOUT_SECONDS) -> list[Tref
     ]  # fmt: skip
     # Own HOME for the log Opengrep writes, removed afterwards (the CLI leaves nothing behind).
     # Own process group: Opengrep starts opengrep-core, and a timeout must stop both.
-    with tempfile.TemporaryDirectory(dir=root.parent, prefix=".opengrep-") as home:
+    with tempfile.TemporaryDirectory(dir=werkzeug_ordner(root), prefix=".opengrep-") as home:
         proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
             argv,
             env=_env(Path(home)),

@@ -15,7 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from luibui_scan.tools import ToolError
+from luibui_scan.tools import ToolError, werkzeug_ordner
 
 TIMEOUT_SECONDS = 180
 EXIT_OK = (0, 1)
@@ -60,7 +60,7 @@ def _score(value: object) -> float | None:
 
 def scan(root: Path, timeout: float = TIMEOUT_SECONDS) -> list[Vuln]:
     db = database()
-    home = Path(tempfile.mkdtemp(prefix="luibui-osv-"))
+    home = Path(tempfile.mkdtemp(prefix="luibui-osv-", dir=werkzeug_ordner(root)))
     # Our own empty config: otherwise osv-scanner reads osv-scanner.toml from the package, and an
     # upload could hide its own vulnerabilities with [[IgnoredVulns]] or [[PackageOverrides]].
     config = home / "osv-scanner.toml"

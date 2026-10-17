@@ -2739,3 +2739,39 @@ ruff und mypy sauber.
 **Offen:**
 - `Secure` hängt an `x-forwarded-proto` des Proxys. In der Produktion im Browser bestätigen.
 - Der Text ist nicht anwaltlich geprüft.
+
+## 2026-10-17 – SEC-1, SEC-3: Kindprozess im Worker vollständig isoliert (ADR-002)
+
+**Anlass:** Sicherheitsprüfung vom 17.10., Befunde 1 und 3 (Len hat alle Befunde freigegeben). Im
+Code bestätigt: Der Kindprozess hatte dieselbe UID wie der Worker, keinen PID- und Mount-Namensraum,
+alle Capabilities im User-Namensraum, kein seccomp. Er konnte `/proc/<worker>/environ`
+(`DATABASE_URL`), fremde Scratch-Ordner und `/rules` lesen bzw. ändern; ein Prozess mit `setsid`
+überlebte den Auftrag.
+
+**Neu (`apps/worker/luibui_worker/sandbox.py`, Entscheidung in `docs/adr/ADR-002-worker-isolation.md`):**
+- Worker `PR_SET_DUMPABLE=0` (in `main()` und vor jedem isolierten Auftrag im Runner).
+- Kindprozess: `unshare(USER | NET | NS | PID | IPC | UTS)`; tmpfs über dem Scratch-Wurzelordner,
+  nur eigener Prüf- und Werkzeugordner eingebunden, `/rules` nur lesend, `/tmp` und `/dev/shm`
+  privat; zusätzlich Landlock. Mounts oder Landlock müssen gehen, sonst kein Auftrag.
+- Auftrag als PID 1 des PID-Namensraums mit `PDEATHSIG`: nach dem Auftrag lebt kein Prozess mehr.
+- Capabilities null, `no_new_privs`, seccomp-Filter (Namensräume, Mounts, ptrace, process_vm,
+  bpf, keyctl, perf, Module, kexec, io_uring, netlink …). Selbstprüfung vor jedem Auftrag.
+- Werkzeugordner `<job-id>.werkzeug` je Auftrag (Runner legt an und löscht), Scanner nutzen ihn
+  über `LUIBUI_WERKZEUG_ORDNER` (`luibui_scan.tools.werkzeug_ordner`) für HOME und temporäre
+  Dateien; `HOME`/`TMPDIR` des Kindprozesses zeigen dorthin, nicht mehr in den Prüfordner.
+- Netzprüfung: nur aktive Schnittstellen zählen (Docker Desktop legt inaktive Tunnel-Geräte an).
+- `selftest.ok` berichtet die Isolation, `luibui-worker-selbsttest` prüft sie im Container,
+  `scripts/release.sh` ruft ihn im neuen Worker-Image auf.
+
+**Tests:** `test_runner.py` (Elternumgebung, fremder Ordner und Datei, `/rules`, Netz, Capabilities,
+seccomp-Proben, `setsid`-Prozess), `test_sandbox.py` (BPF-Filter im Interpreter). Im Worker-Image
+mit `seccomp=unconfined`: grün mit Mounts+Landlock, nur Landlock, nur Mounts; ohne beides lehnt der
+Worker ab. Intensivscan von vier Korpus-Paketen isoliert und nicht isoliert identisch.
+Dabei gefunden und behoben: Landlock gab über pytests `…current`-Symlink Lesezugriff auf den
+versteckten Ordner; Symlinks in oder über den Scratch-Wurzelordner bekommen jetzt keine Regel.
+
+**Offen:**
+- Auf mittwald nach dem Ausrollen `luibui-worker-selbsttest` im laufenden Worker ausführen (wie am
+  27.09. per SSH). Lehnt der Server Mounts und Landlock ab, schlagen alle Prüfungen mit
+  „Isolation nicht möglich“ fehl → vorheriges Image ausrollen und melden.
+- Lokal (Compose) bleibt `LUIBUI_NETZ_ISOLIEREN=0`, weil Dockers Standard-seccomp `unshare` verbietet.

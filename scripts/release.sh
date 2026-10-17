@@ -74,6 +74,12 @@ done
 "${DOCKER[@]}" build --platform linux/amd64 -q -f "$BUILD/apps/web/Dockerfile" \
   --build-arg LUIBUI_VERSION="$TAG" -t "$REGISTRY/web:$TAG" -t "$REGISTRY/web:main" "$BUILD/apps/web"
 
+# Isolation of the scanning child (ADR-002) in the new worker image. Docker's default seccomp
+# profile forbids unshare(); without it the container behaves like mittwald's.
+schritt "Isolation im Worker-Image prüfen"
+"${DOCKER[@]}" run --rm --platform linux/amd64 --security-opt seccomp=unconfined \
+  --entrypoint luibui-worker-selbsttest "$REGISTRY/worker:$TAG" | tail -n 3
+
 # --- 3. Push nach ghcr.io -------------------------------------------------------------------
 schritt "Push nach ghcr.io"
 gh auth token | "${DOCKER[@]}" login ghcr.io -u "$(gh api user -q .login)" --password-stdin >/dev/null

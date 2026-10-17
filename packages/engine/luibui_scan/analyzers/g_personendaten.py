@@ -26,7 +26,7 @@ from luibui_scan.analyzers.base import AnalyzerInfo
 from luibui_scan.analyzers.registry import register
 from luibui_scan.context import InventoryEntry, ScanContext
 from luibui_scan.models import Achse, Ebene, Finding, ScanArt, Schwere
-from luibui_scan.tools import presidio
+from luibui_scan.tools import presidio, werkzeug_ordner
 
 STICHPROBE_DATEI = 64 * 1024
 STICHPROBE_GESAMT = 256 * 1024
@@ -191,7 +191,7 @@ class PersonendatenAnalyzer:
                 texte[key] = "\n".join(werte)
                 spalte_von[key] = (entry.path, name)
         treffer: dict[str, list[str]] = {}
-        for key, anzahl in presidio.zaehlen(texte, ctx.root.parent).items():
+        for key, anzahl in presidio.zaehlen(texte, werkzeug_ordner(ctx.root)).items():
             gesamt_werte, personen = anzahl.get("werte", 0), anzahl.get("personen", 0)
             if personen >= MIN_PERSONEN and personen >= MIN_ANTEIL * gesamt_werte:
                 datei, spalte = spalte_von[key]

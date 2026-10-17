@@ -18,6 +18,7 @@ from sqlalchemy import Engine, create_engine
 from luibui_worker import maintenance, malwaredb, osvdb, queue, results
 from luibui_worker.handlers import DEFAULT_HANDLERS
 from luibui_worker.runner import Outcome, run_in_child
+from luibui_worker.sandbox import make_undumpable
 from luibui_worker.scratch import create_scratch, remove_scratch, scratch_path, sweep_orphans
 from luibui_worker.settings import MAX_JOB_TIMEOUT_SECONDS, WorkerSettings, get_settings
 
@@ -183,6 +184,10 @@ class Worker:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # Before anything else: a job's process with our UID must not read DATABASE_URL from
+    # /proc/<pid>/environ (ADR-002). The runner checks it again before each isolated job.
+    if not make_undumpable():
+        log.warning("worker process could not be made undumpable (not Linux)")
     worker = Worker(get_settings())
 
     def _handle(signum: int, frame: FrameType | None) -> None:

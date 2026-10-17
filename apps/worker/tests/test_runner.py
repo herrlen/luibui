@@ -2,15 +2,18 @@
 
 import json
 import os
+import time
 import uuid
 from pathlib import Path
 
 import pytest
 
-from luibui_worker.runner import Outcome, run_in_child
+from luibui_worker import sandbox
+from luibui_worker.runner import Outcome, RunResult, run_in_child
+from luibui_worker.selftest import pruefen
 
 
-def _run(tmp_path: Path, kind: str, timeout: float = 20, **payload: object):  # type: ignore[no-untyped-def]
+def _run(tmp_path: Path, kind: str, timeout: float = 20, **payload: object) -> RunResult:
     scratch = tmp_path / str(uuid.uuid4())
     scratch.mkdir()
     return run_in_child(
@@ -39,10 +42,19 @@ def test_ok_returns_result_and_runs_with_empty_env(
     allowed = {"PATH", "HOME", "TMPDIR", "PYTHONDONTWRITEBYTECODE", "LANG", "LC_ALL", "TZ"}
     allowed |= {"LUIBUI_RULES_DIR", "LUIBUI_GITLEAKS", "LUIBUI_OSV_SCANNER", "LUIBUI_OSV_DB"}
     allowed |= {"LUIBUI_OPENGREP", "LUIBUI_OPENGREP_CACHE", "LUIBUI_NETZ_ISOLIEREN"}
-    allowed |= {"LUIBUI_PRESIDIO_PYTHON", "LUIBUI_YARA"}
+    allowed |= {"LUIBUI_PRESIDIO_PYTHON", "LUIBUI_YARA", "LUIBUI_NUR_LESEN"}
+    allowed |= {"LUIBUI_WERKZEUG_ORDNER", "LUIBUI_MALWARE_DB"}
     allowed |= {"LC_CTYPE", "__CF_USER_TEXT_ENCODING"}
     assert env <= allowed
     assert Path(result.result["cwd"]).resolve() == Path(result.result["scratch"]).resolve()
+    assert result.result["isolation"] is None
+
+
+def test_tool_directory_is_private_and_removed(tmp_path: Path) -> None:
+    result = _run(tmp_path, "ok")
+    assert result.outcome is Outcome.OK and result.result is not None
+    scratch = Path(result.result["scratch"])
+    assert sorted(p.name for p in tmp_path.iterdir()) == [scratch.name]  # .werkzeug is gone
 
 
 def test_exception_is_reported_without_message(tmp_path: Path) -> None:
@@ -75,21 +87,94 @@ def test_request_reaches_child_as_json(tmp_path: Path) -> None:
     json.dumps(result.result)
 
 
+ISOLATION_REQUIRED = os.environ.get("LUIBUI_TEST_ISOLATION_PFLICHT") == "1"
+"""Set in the worker image (scripts/isolation-test.sh): there isolation must work."""
+
+
+def _isolated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, **payload: object
+) -> RunResult:
+    """Run with LUIBUI_NETZ_ISOLIEREN=1; skip-free: either isolated, or refused (fail closed)."""
+    monkeypatch.setenv("LUIBUI_NETZ_ISOLIEREN", "1")
+    try:
+        result = _run(tmp_path, kind, **payload)
+    finally:
+        sandbox.set_dumpable(True)
+    if result.outcome is not Outcome.OK:
+        assert result.outcome is Outcome.FAILED
+        assert result.error is not None and "Isolation nicht möglich" in result.error
+        assert not ISOLATION_REQUIRED, result.error
+    return result
+
+
 def test_required_isolation_is_real_or_fails_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """With LUIBUI_NETZ_ISOLIEREN=1 a job either runs with loopback only or does not run at all.
+    """With LUIBUI_NETZ_ISOLIEREN=1 a job either runs isolated or does not run at all.
 
-    Which one depends on the host (mittwald: isolated; macOS and Docker's seccomp: refused).
+    Which one depends on the host (mittwald and the worker image: isolated; macOS, Docker's
+    default seccomp profile, hosts that forbid user namespaces: refused).
     """
-    monkeypatch.setenv("LUIBUI_NETZ_ISOLIEREN", "1")
-    result = _run(tmp_path, "net")
+    result = _isolated(tmp_path, monkeypatch, "net")
+    if result.outcome is Outcome.OK:
+        assert result.result == {"interfaces_up": [], "connect": "ENETUNREACH"}
+
+
+def test_isolated_job_reaches_neither_parent_nor_other_jobs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-002: environment of the parent, other scratch directories, read-only rules, network,
+    capabilities and the seccomp filter, all from inside a real job."""
+    fremd = tmp_path / str(uuid.uuid4())
+    fremd.mkdir()
+    (fremd / "upload.txt").write_text("fremd")
+    regeln = tmp_path / "rules"
+    regeln.mkdir()
+    monkeypatch.setenv("LUIBUI_NUR_LESEN", str(regeln))
+    result = _isolated(
+        tmp_path,
+        monkeypatch,
+        "ok",
+        eltern_pids=[os.getpid()],
+        fremde_datei=str(fremd / "upload.txt"),
+    )
     if result.outcome is Outcome.OK:
         assert result.result is not None
-        assert set(result.result["interfaces"]) <= {"lo"}
-    else:
-        assert result.outcome is Outcome.FAILED
-        assert result.error is not None and "Netzisolation nicht möglich" in result.error
+        report = result.result["isolation"]
+        assert pruefen(report) == []
+        assert report["eltern_environ_lesbar"] == []
+        assert report["fremde_ordner_sichtbar"] == [] and report["fremde_datei_lesbar"] is False
+        assert report["nur_lesen_beschreibbar"] == []
+        assert set(report["verweigert"].values()) == {"EPERM"}
+        assert list(regeln.iterdir()) == []
+        assert (fremd / "upload.txt").read_text() == "fremd"
+
+
+def _prozesse_mit(argv: bytes) -> list[int]:
+    found = []
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit():
+            try:
+                if (entry / "cmdline").read_bytes() == argv:
+                    found.append(int(entry.name))
+            except OSError:
+                continue
+    return found
+
+
+def test_isolated_job_leaves_no_process_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A process in its own session (setsid) dies with the job: PID namespace."""
+    sekunden = 300 + os.getpid() % 1000
+    result = _isolated(tmp_path, monkeypatch, "entkommen", sekunden=sekunden)
+    if result.outcome is Outcome.OK:
+        argv = f"sleep\0{sekunden}\0".encode()
+        for _ in range(50):
+            if not _prozesse_mit(argv):
+                break
+            time.sleep(0.1)
+        assert _prozesse_mit(argv) == []
 
 
 def test_progress_reaches_the_parent_checked_and_never_blocks(tmp_path: Path) -> None:

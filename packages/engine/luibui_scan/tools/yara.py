@@ -14,7 +14,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from luibui_scan.tools import ToolError
+from luibui_scan.tools import ToolError, werkzeug_ordner
 
 TIMEOUT_SECONDS = 120
 MAX_DATEI = 50 * 1024 * 1024
@@ -42,7 +42,7 @@ def scan(
     if not dateien:
         return []
     root_str = str(root.resolve()) + os.sep
-    with tempfile.TemporaryDirectory(dir=root.parent, prefix=".yara-") as tmp:
+    with tempfile.TemporaryDirectory(dir=werkzeug_ordner(root), prefix=".yara-") as tmp:
         liste = Path(tmp) / "liste"
         liste.write_text("".join(str((root / d).resolve()) + "\n" for d in dateien), "utf-8")
         argv = [

@@ -14,6 +14,7 @@ dependencies = [
 
 [project.scripts]
 luibui-worker = "luibui_worker.main:main"
+luibui-worker-selbsttest = "luibui_worker.selbsttest:main"
 
 [build-system]
 requires = ["hatchling>=1.25"]

@@ -2925,3 +2925,17 @@ mit dem Projekt verschwinden sie ganz. „Redeliver“ in GitHub startet eine sc
 Prüfung nicht noch einmal.
 
 **Tests:** gleicher Inhalt mit neuer ID, gleiche ID mit neuem Inhalt, neuer Push.
+
+## 2026-10-17 – SEC-10: Freigabelinks mit Ablauf
+
+**Anlass:** Befund 5. Im Code bestätigt: Ein Link zum Teilen eines Berichts (`routes/teilen.py`)
+galt, bis der Eigentümer ihn beendete.
+
+**Neu:** Migration `0018_teilen_ablauf` (`scans.share_expires_at`). Neue Links gelten 90 Tage, wählbar
+7, 30, 90, 365 Tage oder ohne Ende (`{"tage": …}`, 1–365 oder `null`). Abgelaufen: 404 wie ein
+beendeter Link, und `geteilt` ist im Prüfstatus wieder `false`. Bestehende Links (Ende leer)
+bleiben, bis sie beendet werden. Oberfläche: Auswahl „Gültig“ (Standard 90 Tage) und „Der Link
+gilt bis …“; Doku-Satz ergänzt.
+
+**Tests:** Standard 90 Tage, 7 Tage, 0/366 abgelehnt, ohne Ende, abgelaufen 404; Web: Anzeige und
+Vorauswahl.

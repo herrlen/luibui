@@ -142,7 +142,7 @@ export function Bericht({
             </div>
           ) : null}
           {downloads && t.downloadsHinweis ? <p className="text-xs text-muted">{t.downloadsHinweis}</p> : null}
-          {downloads === "bereich" ? <Teilen scanId={scan.id} geteilt={scan.geteilt ?? false} /> : null}
+          {downloads === "bereich" ? <Teilen scanId={scan.id} geteilt={scan.geteilt ?? false} bis={scan.geteilt_bis ?? null} /> : null}
           {downloads === "bereich" && scan.project_id && scan.pruefumfang === "paket" && scan.ampeln?.gesamt !== "gesperrt" ? (
             <Veroeffentlichen scanId={scan.id} />
           ) : null}

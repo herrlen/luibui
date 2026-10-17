@@ -16,6 +16,7 @@ from luibui_api.audit import audit
 from luibui_api.auth import AnnahmeOffen, CurrentCaller, DbSession, get_owned
 from luibui_api.models import CreditEntry, Project, Scan
 from luibui_api.pdf import bericht_als_pdf, dateiname
+from luibui_api.routes import teilen
 from luibui_api.routes.befunde import BefundStatus, status_for_scan
 from luibui_api.settings import get_settings
 from luibui_api.uploads import Upload, ablesen, create_scan
@@ -45,6 +46,8 @@ class ScanStatus(BaseModel):
     bericht: dict[str, Any] | None
     """The full report (spec/report.schema.json) once the scan is finished."""
     geteilt: bool = False
+    geteilt_bis: datetime | None = None
+    """End of the share link; None while shared: until ended by hand (SEC-10)."""
     """Whether a share link is active (S2-12)."""
     befund_status: dict[str, BefundStatus] | None = None
     """Status per finding fingerprint, only for the owner's checks in a project (S3-7)."""
@@ -73,7 +76,8 @@ def scan_status_of(scan: Scan) -> ScanStatus:
         created_at=scan.created_at,
         finished_at=scan.finished_at,
         bericht=scan.report,
-        geteilt=scan.share_token_hash is not None,
+        geteilt=teilen.aktiv(scan),
+        geteilt_bis=scan.share_expires_at if teilen.aktiv(scan) else None,
         fortschritt=scan.fortschritt if scan.status == "laeuft" else None,
     )
 

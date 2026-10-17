@@ -54,6 +54,7 @@ export type ScanStatus = {
   bericht: Bericht | null;
   /** A share link is active (S2-12). */
   geteilt?: boolean;
+  geteilt_bis?: string | null;
   /** Status per finding fingerprint; only for the owner's checks in a project (S3-7). */
   befund_status?: Record<string, BefundStatus> | null;
   /** While running: the current check out of all checks (S2-9). */

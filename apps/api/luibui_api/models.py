@@ -253,6 +253,8 @@ class Scan(Base):
     """While running: {"schritt", "von", "titel"} from the worker (S2-9); cleared at the end."""
     engine_version: Mapped[str | None] = mapped_column(String(50))
     share_token_hash: Mapped[str | None] = mapped_column(Text)
+    share_expires_at: Mapped[datetime | None]
+    """End of the share link (SEC-10); None: until it is ended by hand (links before 0018)."""
     paketversion_id: Mapped[uuid.UUID | None] = mapped_column(
         # use_alter: scans and versions point at each other (versions.scan_id)
         ForeignKey("versions.id", ondelete="CASCADE", use_alter=True),

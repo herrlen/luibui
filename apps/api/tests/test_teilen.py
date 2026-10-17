@@ -69,3 +69,32 @@ def test_malformed_and_unknown_tokens(api: Api) -> None:
     c = api.client()
     for token in ["x", "a" * 43, "../../etc", "%00" * 20]:
         assert c.get(f"/api/v1/geteilt/{token}").status_code == 404
+
+
+def test_new_links_end_after_90_days_or_when_chosen(api: Api, _migrated: str) -> None:
+    """SEC-10: a default end, a chosen one, none on request; links from before 0018 keep going."""
+    from datetime import UTC, datetime, timedelta
+
+    a = api.user("anna@example.org")
+    scan = upload_zip(a, project(a)).json()["id"]
+    fertig(_migrated, scan)
+    r = a.post(f"/api/v1/scans/{scan}/teilen").json()
+    bis = datetime.fromisoformat(r["gilt_bis"])
+    assert timedelta(days=89) < bis - datetime.now(UTC) <= timedelta(days=90)
+    assert a.get(f"/api/v1/scans/{scan}").json()["geteilt_bis"] is not None
+    kurz = a.post(f"/api/v1/scans/{scan}/teilen", json={"tage": 7}).json()
+    assert datetime.fromisoformat(kurz["gilt_bis"]) - datetime.now(UTC) <= timedelta(days=7)
+    assert a.post(f"/api/v1/scans/{scan}/teilen", json={"tage": 0}).status_code == 422
+    assert a.post(f"/api/v1/scans/{scan}/teilen", json={"tage": 366}).status_code == 422
+    offen = a.post(f"/api/v1/scans/{scan}/teilen", json={"tage": None}).json()
+    assert offen["gilt_bis"] is None
+    assert api.client().get(f"/api/v1/geteilt/{offen['token']}").status_code == 200
+
+    abgelaufen = a.post(f"/api/v1/scans/{scan}/teilen", json={"tage": 1}).json()["token"]
+    engine = create_engine(_migrated)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE scans SET share_expires_at = now() - interval '1 minute'"))
+    engine.dispose()
+    assert api.client().get(f"/api/v1/geteilt/{abgelaufen}").status_code == 404
+    status = a.get(f"/api/v1/scans/{scan}").json()
+    assert status["geteilt"] is False and status["geteilt_bis"] is None

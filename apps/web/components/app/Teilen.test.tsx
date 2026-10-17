@@ -16,4 +16,11 @@ describe("Teilen", () => {
     expect(html).toContain("Teilen beenden");
     expect(html).not.toContain("/bericht/");
   });
+
+  it("names the end of the link and offers 90 days by default (SEC-10)", () => {
+    const html = renderToStaticMarkup(<Teilen scanId="a" geteilt={true} bis="2027-01-15T10:00:00Z" />);
+    expect(html).toContain("Der Link gilt bis 15. Januar 2027.");
+    expect(html).toMatch(/<option value="90" selected="">90 Tage<\/option>/);
+    expect(renderToStaticMarkup(<Teilen scanId="a" geteilt={true} />)).toContain("bis du das Teilen beendest");
+  });
 });

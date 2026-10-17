@@ -26,6 +26,7 @@ from luibui_api.routes import (
     webhooks,
 )
 from luibui_api.settings import Environment, get_settings
+from luibui_api.sicherheitsheader import SicherheitsHeader
 
 
 @asynccontextmanager
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
         openapi_url=None if settings.is_prod else "/openapi.json",
     )
     errors.install(app)
+    app.add_middleware(SicherheitsHeader)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(tokens.router)

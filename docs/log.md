@@ -2939,3 +2939,28 @@ gilt bis …“; Doku-Satz ergänzt.
 
 **Tests:** Standard 90 Tage, 7 Tage, 0/366 abgelehnt, ohne Ende, abgelaufen 404; Web: Anzeige und
 Vorauswahl.
+
+## 2026-10-17 – SEC-12: Sicherheits-Header an der API, CSP mit Nonce im Web
+
+**Anlass:** Befund 5 (CSP `unsafe-inline`) und der Auftrag, die API-Antworten abzusichern. Im Code
+bestätigt: `next.config.ts` erlaubte `script-src 'self' 'unsafe-inline'`; die FastAPI-Antworten
+hatten keine Sicherheits-Header außer `Cache-Control` an einzelnen Downloads.
+
+**Neu:**
+- API (`luibui_api/sicherheitsheader.py`, reine ASGI-Middleware, Downloads bleiben gestreamt): jede
+  Antwort `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+  `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; …` (außer `/docs` außerhalb
+  der Produktion); jede Antwort auf eine Anfrage mit Sitzungscookie oder `Authorization`
+  `Cache-Control: no-store`.
+- Web: CSP aus `middleware.ts` mit frischem Nonce je Anfrage (`script-src 'self' 'nonce-…'
+  'strict-dynamic'`), Next.js setzt ihn auf alle eigenen Skripte. Geht, weil jede Seite ohnehin
+  pro Anfrage rendert (Root-Layout liest das Sprach-Cookie). `style-src` behält `'unsafe-inline'`:
+  React-`style`-Attribute können keinen Nonce tragen. Die übrigen Header bleiben in `next.config.ts`.
+
+**Geprüft:** Produktions-Build lokal gestartet: alle `<script>` der Startseite, Doku, Kontakt,
+Anmelden, Registrieren tragen den Nonce der Antwort; Chrome (headless) meldet auf acht Seiten
+keinen CSP-Verstoß, und auf `/bestaetigen` läuft das Client-Skript (Fehlermeldung nach dem Abruf).
+Tests: `test_sicherheitsheader.py`, `lib/csp.test.ts`.
+
+**Offen:** Nach dem Ausrollen einmal im echten Browser die Konsole auf CSP-Meldungen ansehen
+(Anmelden, Bericht, Upload, PayPal-Rücksprung).

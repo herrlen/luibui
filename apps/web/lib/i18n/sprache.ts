@@ -24,12 +24,22 @@ export function zweisprachig<T>(texte: { de: T; en: NoInfer<T> }): Record<Sprach
 /** Intl locale per UI language; English uses day-month-year like the rest of Europe. */
 export const LOCALE: Record<Sprache, string> = { de: "de-DE", en: "en-GB" };
 
-/** Only paths on this host: "/x" yes, "//evil.example" and "https://…" no. */
+/**
+ * Only paths on this host: "/x" yes, "//evil.example" and "https://…" no (SEC-8).
+ * Browsers drop tabs and line breaks from URLs and read a backslash as "/", so "/%09/evil.example" would
+ * become "//evil.example": whitespace, control characters and backslashes are refused outright,
+ * and the result must resolve to the same origin.
+ */
 export function sichererPfad(pfad: unknown): string | null {
-  if (typeof pfad !== "string" || !pfad.startsWith("/") || pfad.startsWith("//") || pfad.startsWith("/\\")) {
+  if (typeof pfad !== "string" || !pfad.startsWith("/") || pfad.startsWith("//") || pfad.length > 2000) {
     return null;
   }
-  if (/[\r\n]/.test(pfad)) return null;
+  if (/[\s\\\u0000-\u001f\u007f]/.test(pfad)) return null;
+  try {
+    if (new URL(pfad, "https://luibui.invalid").origin !== "https://luibui.invalid") return null;
+  } catch {
+    return null;
+  }
   return pfad;
 }
 

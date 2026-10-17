@@ -1,11 +1,12 @@
 import { aktuelleSprache, seitenTitel } from "@/lib/i18n/server";
+import { sichererPfad } from "@/lib/i18n/sprache";
 
 import { Zurueck } from "./Zurueck";
 
 export const generateMetadata = () => seitenTitel("Zahlung", "Payment");
 
 function lokal(pfad: string | undefined): string {
-  return pfad && pfad.startsWith("/") && !pfad.startsWith("//") && !pfad.includes("\\") ? pfad : "/";
+  return sichererPfad(pfad) ?? "/"; // never another site after the payment (SEC-8)
 }
 
 export default async function Seite({

@@ -21,6 +21,15 @@ describe("language helpers (I18N-1)", () => {
     expect(sichererPfad(null)).toBeNull();
   });
 
+  it("refuses paths that a browser would turn into another site (SEC-8)", () => {
+    for (const boese of ["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/ /evil.example", "/\u000b/x", "/a\\b", "/\u00a0/x"]) {
+      expect(sichererPfad(boese)).toBeNull();
+    }
+    expect(sichererPfad(decodeURIComponent("/%09/evil.example"))).toBeNull();
+    expect(sichererPfad("/guthaben?x=1")).toBe("/guthaben?x=1");
+    expect(sichererPfad("/projekte/%2F%2Fevil")).toBe("/projekte/%2F%2Fevil"); // encoded stays a path
+  });
+
   it("shares the cookie between luibui.com and app.luibui.com, nowhere else", () => {
     expect(cookieDomain("luibui.com")).toBe("luibui.com");
     expect(cookieDomain("app.luibui.com")).toBe("luibui.com");

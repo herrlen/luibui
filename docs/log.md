@@ -2895,3 +2895,17 @@ Abschnitt 8 nennt das neue Cookie (einwilligungsfrei, § 25 Abs. 2 Nr. 2 TDDDG).
 seine eigene Grenze; gefälschtes Cookie zählt als unbekannt; Cookie-Attribute.
 
 **Offen (Len):** Text in der Datenschutzerklärung prüfen (nicht anwaltlich geprüft).
+
+## 2026-10-17 – SEC-8: keine offene Weiterleitung über `weiter`
+
+**Anlass:** Befund 5. Im Code bestätigt: `weiter` nach der Zahlung (`guthaben/zurueck/page.tsx`,
+`routes/guthaben.py`) und der Rückweg nach dem Sprachwechsel (`sichererPfad`) prüften nur `/`,
+`//` und Backslash. `/%09/evil.example` kommt dekodiert als `/<Tab>/evil.example` an, Browser
+entfernen Tabs und Zeilenumbrüche aus URLs, daraus wird `//evil.example`.
+
+**Neu:** Web (`sichererPfad`, jetzt auch für die Zahlungsseite) und API (`lokaler_pfad`) lehnen
+Leerraum jeder Art, Steuerzeichen und Backslash ab und verlangen, dass der Pfad gegen die eigene
+Origin aufgelöst bei ihr bleibt. Sonst `/`.
+
+**Tests:** `test_weiter.py` (Tab, Zeilenumbrüche, Leerzeichen, geschütztes Leerzeichen, Backslash,
+`//`, absolute URL), `sprache.test.ts` ebenso.

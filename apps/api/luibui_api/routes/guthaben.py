@@ -5,7 +5,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlsplit
 
 from fastapi import APIRouter, Request, status
 from pydantic import BaseModel, Field, field_validator
@@ -91,10 +91,27 @@ class KaufNeu(BaseModel):
     @field_validator("weiter")
     @classmethod
     def _lokal(cls, value: str) -> str:
-        # Only a path on app.luibui.com: no open redirect after the payment.
-        if not value.startswith("/") or value.startswith("//") or "\\" in value:
-            return "/"
-        return value
+        return lokaler_pfad(value)
+
+
+def lokaler_pfad(value: str) -> str:
+    """Only a path on app.luibui.com, else "/": no open redirect after the payment (SEC-8).
+
+    Browsers drop tabs and line breaks from URLs and read a backslash as "/", so "/\t/evil"
+    would become "//evil". Whitespace, control characters and backslashes are refused, and the
+    path must resolve to the app's own origin.
+    """
+    if (
+        not value.startswith("/")
+        or value.startswith("//")
+        or any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F or c == "\\" for c in value)
+    ):
+        return "/"
+    basis = get_settings().app_origin
+    ziel = urlsplit(urljoin(basis + "/", value))
+    if (ziel.scheme, ziel.netloc) != urlsplit(basis)[:2]:
+        return "/"
+    return value
 
 
 class Weiterleitung(BaseModel):

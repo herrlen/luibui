@@ -129,3 +129,34 @@ def test_failing_dump_names_the_step(quelle: Datenbank, tmp_path: Path) -> None:
     with pytest.raises(backup.BackupError, match="pg_dump beendet"):
         backup.sichern(_settings(quelle, tmp_path), run=run)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_backup_works_with_the_read_only_ops_role(
+    quelle: Datenbank, tmp_path: Path, schluessel: tuple[str, Path | None]
+) -> None:
+    """ADR-003: luibui_ops is pg_read_all_data plus CREATEDB; that is enough for the backup."""
+    name = f"ops_test_{uuid.uuid4().hex[:10]}"
+    pw = uuid.uuid4().hex
+    with psycopg.connect(quelle.conninfo(), autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE ROLE {} LOGIN CREATEDB PASSWORD {} IN ROLE pg_read_all_data").format(
+                sql.Identifier(name), sql.Literal(pw)
+            )
+        )
+    ops = Datenbank(quelle.host, quelle.port, name, pw, quelle.name)
+    try:
+        e = backup.sichern(_settings(ops, tmp_path, schluessel[0]), run=_runner())
+        assert (e.tabellen, e.zeilen) == (2, 52)
+        with (
+            psycopg.connect(ops.conninfo()) as conn,
+            pytest.raises(psycopg.errors.InsufficientPrivilege),
+        ):
+            conn.execute("DELETE FROM users")
+    finally:
+        with psycopg.connect(quelle.conninfo(), autocommit=True) as conn:
+            conn.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                    sql.Identifier(backup.TESTDB)
+                )
+            )
+            conn.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(name)))

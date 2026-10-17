@@ -39,6 +39,7 @@ def projekt(engine: Engine) -> tuple[uuid.UUID, uuid.UUID]:
 
 def _pruefung(
     engine: Engine,
+    worker_engine: Engine,
     projekt: tuple[uuid.UUID, uuid.UUID],
     fps: list[str],
     umfang: str = "paket",
@@ -63,6 +64,7 @@ def _pruefung(
             "freigabe": "blockiert",
             "befunde": [_befund(fp) for fp in fps],
         }
+    with worker_engine.begin() as conn:  # as the worker's database role (ADR-003)
         results.record_report(conn, sid, report)
     return sid
 
@@ -90,37 +92,39 @@ def _setzen(engine: Engine, projekt: tuple[uuid.UUID, uuid.UUID], fp: str, statu
 
 
 def test_gone_findings_are_fixed_and_returning_ones_open_again(
-    engine: Engine, projekt: tuple[uuid.UUID, uuid.UUID]
+    engine: Engine, worker_engine: Engine, projekt: tuple[uuid.UUID, uuid.UUID]
 ) -> None:
     _, pid = projekt
-    _pruefung(engine, projekt, ["a", "b", "c"])
+    _pruefung(engine, worker_engine, projekt, ["a", "b", "c"])
     _setzen(engine, projekt, "b", "akzeptiert")
     assert _status(engine, pid) == {"b": "akzeptiert"}
 
-    _pruefung(engine, projekt, ["c"], minuten=1)
+    _pruefung(engine, worker_engine, projekt, ["c"], minuten=1)
     assert _status(engine, pid) == {"a": "behoben", "b": "behoben"}
 
-    _pruefung(engine, projekt, ["a", "c"], minuten=2)
+    _pruefung(engine, worker_engine, projekt, ["a", "c"], minuten=2)
     assert _status(engine, pid) == {"a": "offen", "b": "behoben"}
 
 
-def test_narrower_scope_fixes_nothing(engine: Engine, projekt: tuple[uuid.UUID, uuid.UUID]) -> None:
+def test_narrower_scope_fixes_nothing(
+    engine: Engine, worker_engine: Engine, projekt: tuple[uuid.UUID, uuid.UUID]
+) -> None:
     _, pid = projekt
-    _pruefung(engine, projekt, ["a", "b"])
-    _pruefung(engine, projekt, ["a"], umfang="auswahl", minuten=1)
+    _pruefung(engine, worker_engine, projekt, ["a", "b"])
+    _pruefung(engine, worker_engine, projekt, ["a"], umfang="auswahl", minuten=1)
     assert _status(engine, pid) == {}
 
 
 def test_late_older_check_changes_nothing(
-    engine: Engine, projekt: tuple[uuid.UUID, uuid.UUID]
+    engine: Engine, worker_engine: Engine, projekt: tuple[uuid.UUID, uuid.UUID]
 ) -> None:
     _, pid = projekt
-    _pruefung(engine, projekt, ["a"], minuten=5)
-    _pruefung(engine, projekt, [], minuten=1)
+    _pruefung(engine, worker_engine, projekt, ["a"], minuten=5)
+    _pruefung(engine, worker_engine, projekt, [], minuten=1)
     assert _status(engine, pid) == {}
 
 
-def test_checks_outside_projects_have_no_status(engine: Engine) -> None:
+def test_checks_outside_projects_have_no_status(engine: Engine, worker_engine: Engine) -> None:
     with engine.begin() as conn:
         owner = conn.execute(
             text("INSERT INTO users (email, password_hash) VALUES (:e, 'x') RETURNING id"),
@@ -133,7 +137,9 @@ def test_checks_outside_projects_have_no_status(engine: Engine) -> None:
             ),
             {"o": owner},
         ).scalar_one()
+    with worker_engine.begin() as conn:
         results.update_finding_status(conn, sid)
+    with engine.begin() as conn:
         rows = conn.execute(
             text("SELECT count(*) FROM finding_status WHERE owner_id = :o"), {"o": owner}
         )

@@ -2775,3 +2775,31 @@ versteckten Ordner; Symlinks in oder über den Scratch-Wurzelordner bekommen jet
   27.09. per SSH). Lehnt der Server Mounts und Landlock ab, schlagen alle Prüfungen mit
   „Isolation nicht möglich“ fehl → vorheriges Image ausrollen und melden.
 - Lokal (Compose) bleibt `LUIBUI_NETZ_ISOLIEREN=0`, weil Dockers Standard-seccomp `unshare` verbietet.
+
+## 2026-10-17 – SEC-2: eigene Datenbankrollen für Worker und Ops (ADR-003)
+
+**Anlass:** Befund 2 der Sicherheitsprüfung. Im Code bestätigt: API, Worker und Ops melden sich
+als `luibui` an, den Superuser des Postgres-Images (`infra/mittwald-stack.yml`).
+
+**Neu:**
+- Migration `0015_db_rollen`: `luibui_worker` (nur `jobs`, `scans`, `findings`, `finding_status`,
+  `credit_entries`, je so wenig wie das Worker-SQL braucht) und `luibui_ops` (`pg_read_all_data`,
+  `CREATEDB` für den Restore-Test). NOLOGIN; ohne `CREATEROLE` überspringt die Migration sie.
+- `python -m luibui_api.db_rollen` im API-Entrypoint: LOGIN und Passwort aus
+  `WORKER_DB_PASSWORD` / `OPS_DB_PASSWORD` (sicher gequotet, mindestens 32 Zeichen, nicht fatal).
+- Worker: `WORKER_DATABASE_URL`, sonst `DATABASE_URL` mit Warnung im Log.
+- Stack: Worker bekommt `WORKER_DATABASE_URL`, Ops `DATABASE_URL: ${OPS_DATABASE_URL}`, die API
+  die beiden Passwörter. `scripts/release.sh` baut die Werte: mit Rollen-Passwörtern im Stack
+  (einmalig `DB_ROLLEN=1`) die Rollen-Zugänge, sonst wie bisher den Eigentümer-Zugang.
+
+**Tests:** Worker-Tests laufen jetzt als Login, der nur Mitglied von `luibui_worker` ist (Queue,
+Bericht, Befund-Status, Erstattung, Löschen abgelaufener Schnellscans samt Kaskade);
+`test_db_rollen.py` (erlaubt/verboten je Rolle, Passwort setzen); Backup mit Restore-Test als
+Rolle mit den Rechten von `luibui_ops`.
+
+**Offen (Len):**
+- Ausrollen nach ADR-003 („Ausrollen“): einmal `DB_ROLLEN=1 scripts/release.sh`, danach Worker-Log
+  und nächstes Backup prüfen.
+- Die API bleibt Superuser (eigene Eigentümerrolle wäre ein größerer Umbau).
+- Frage: Ist `5432:5432/tcp` am postgres-Container bei mittwald von außen erreichbar? Wenn ja und
+  nicht nötig: entfernen.

@@ -110,6 +110,25 @@ if [[ -z "$SK" ]]; then
   echo "Hinweis: REGISTER_SIGNING_KEY neu erzeugt. Bitte aus mStudio (api, Umgebung) zweitsichern."
 fi
 SMTP="${SMTP_PASSWORD:-$(env_of api SMTP_PASSWORD)}"
+# Database roles for worker and ops (ADR-003): passwords created once with DB_ROLLEN=1, afterwards
+# taken from the running stack. Without them both keep the owner's login (as before).
+WPW="$(env_of api WORKER_DB_PASSWORD)"
+OPW="$(env_of api OPS_DB_PASSWORD)"
+if [[ -z "$WPW" && "${DB_ROLLEN:-0}" == 1 ]]; then
+  WPW="$(openssl rand -hex 32)"
+  OPW="$(openssl rand -hex 32)"
+  echo "Hinweis: Datenbankrollen luibui_worker und luibui_ops werden eingerichtet (ADR-003)."
+fi
+OWNER_URL="postgresql+psycopg://luibui:${PG}@postgres:5432/luibui"
+if [[ -n "$WPW" && -n "$OPW" ]]; then
+  W_URL="postgresql+psycopg://luibui_worker:${WPW}@postgres:5432/luibui"
+  O_URL="postgresql+psycopg://luibui_ops:${OPW}@postgres:5432/luibui"
+  echo "Datenbankrollen: eigene Rollen für Worker und Ops"
+else
+  W_URL="$OWNER_URL"
+  O_URL="$OWNER_URL"
+  echo "Hinweis: Worker und Ops nutzen den Eigentümer-Zugang (DB_ROLLEN=1 richtet Rollen ein)"
+fi
 # PayPal: ~/.config/luibui/paypal.env (never in the repo) wins over the deployed values.
 PAYPAL_DATEI="${HOME}/.config/luibui/paypal.env"
 if [[ -f "$PAYPAL_DATEI" ]]; then
@@ -136,6 +155,10 @@ ALARM="${ALARM_AN:-$(env_of ops ALARM_AN)}"
 {
   printf 'POSTGRES_PASSWORD=%s\n' "$PG"
   printf 'MASTER_KEY=%s\n' "$MK"
+  printf 'WORKER_DB_PASSWORD=%s\n' "$WPW"
+  printf 'OPS_DB_PASSWORD=%s\n' "$OPW"
+  printf 'WORKER_DATABASE_URL=%s\n' "$W_URL"
+  printf 'OPS_DATABASE_URL=%s\n' "$O_URL"
   printf 'REGISTER_SIGNING_KEY=%s\n' "$SK"
   printf 'IMAGE_TAG=%s\n' "$TAG"
   printf 'LUIBUI_ACCESS_LOG=0\n'
@@ -148,7 +171,7 @@ ALARM="${ALARM_AN:-$(env_of ops ALARM_AN)}"
   printf 'BACKUP_AGE_RECIPIENT=%s\n' "$BACKUP_KEY"
   printf 'ALARM_AN=%s\n' "$ALARM"
 } >"$ENVFILE"
-unset STATE PG MK SK SMTP PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM
+unset STATE PG MK SK SMTP WPW OPW OWNER_URL W_URL O_URL PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM
 echo "Annahme offen: ${ANNAHME:-false}"
 
 # Pull the new images onto the server while the old containers still serve. Each helper runs

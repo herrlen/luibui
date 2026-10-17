@@ -2,7 +2,9 @@
 #
 # Deploy (from the repository root, with MITTWALD_API_TOKEN set):
 #   mw stack deploy -s b8d0a6a8-83ef-4aba-b785-0b450c0ac551 \
-#     -c infra/mittwald-stack.yml --env-file <file with POSTGRES_PASSWORD and IMAGE_TAG>
+#     -c infra/mittwald-stack.yml --env-file <file with POSTGRES_PASSWORD, IMAGE_TAG …>
+# Normally through scripts/release.sh, which builds the env file (including WORKER_DATABASE_URL
+# and OPS_DATABASE_URL) from the running stack.
 #
 # IMAGE_TAG is "sha-<full commit sha>" of a main commit whose CI run was green.
 # The env file is created for the deploy and deleted afterwards; the password lives only in the
@@ -59,6 +61,10 @@ services:
       PAYPAL_SECRET: ${PAYPAL_SECRET}
       PAYPAL_MODUS: ${PAYPAL_MODUS}
       PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID}
+      # Passwords of the database roles luibui_worker and luibui_ops (ADR-003). The API sets them
+      # after the migrations; empty: roles stay NOLOGIN and worker/ops use the owner's login.
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD}
+      OPS_DB_PASSWORD: ${OPS_DB_PASSWORD}
     volumes:
       - luibui-projects:/projects
       - luibui-scratch:/scratch
@@ -76,7 +82,8 @@ services:
     image: ghcr.io/herrlen/luibui/worker:${IMAGE_TAG}
     description: luibui – Worker (Prüfungen)
     environment:
-      DATABASE_URL: postgresql+psycopg://luibui:${POSTGRES_PASSWORD}@postgres:5432/luibui
+      # Role luibui_worker (ADR-003); scripts/release.sh builds it, owner's login until rollout.
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL}
     volumes:
       - luibui-scratch:/scratch
       - luibui-rules:/rules
@@ -93,7 +100,8 @@ services:
     image: ghcr.io/herrlen/luibui/ops:${IMAGE_TAG}
     description: luibui – Betrieb (Backup, Health-Alarm)
     environment:
-      DATABASE_URL: postgresql+psycopg://luibui:${POSTGRES_PASSWORD}@postgres:5432/luibui
+      # Role luibui_ops (read-only plus CREATEDB for the restore test, ADR-003).
+      DATABASE_URL: ${OPS_DATABASE_URL}
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT}
       ALARM_AN: ${ALARM_AN}
       SMTP_PASSWORD: ${SMTP_PASSWORD}

@@ -7,6 +7,9 @@
 # LUIBUI_ACCESS_LOG=1 switches it on for a short check.
 set -eu
 alembic -c /app/api/alembic.ini upgrade head
+# Worker and ops roles (ADR-003): LOGIN and password from WORKER_DB_PASSWORD / OPS_DB_PASSWORD.
+# Not fatal: the site stays up, a worker with a wrong password fails visibly in its own log.
+python -m luibui_api.db_rollen || echo "warning: database roles not updated" >&2
 ACCESS_LOG="--no-access-log"
 [ "${LUIBUI_ACCESS_LOG:-0}" = "1" ] && ACCESS_LOG="--access-log"
 exec uvicorn --factory luibui_api.main:create_app --host 0.0.0.0 --port 8000 --no-server-header \

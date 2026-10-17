@@ -34,7 +34,7 @@ def insert_scan(
     return scan_id
 
 
-def test_purge(engine: Engine) -> None:
+def test_purge(engine: Engine, worker_engine: Engine) -> None:
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM scans"))
         owner = conn.execute(
@@ -44,8 +44,9 @@ def test_purge(engine: Engine) -> None:
     old = insert_scan(engine, "schnell", "-1 hour", None)
     fresh = insert_scan(engine, "schnell", "6 days", None)
     account = insert_scan(engine, "intensiv", None, owner)
-    with engine.begin() as conn:
+    with worker_engine.begin() as conn:  # as the worker's database role (ADR-003)
         assert maintenance.purge_expired_quickscans(conn) == 1
+    with engine.begin() as conn:
         left = {r[0] for r in conn.execute(text("SELECT id FROM scans"))}
         orphans = conn.execute(
             text("SELECT count(*) FROM findings WHERE scan_id = :s"), {"s": old}

@@ -47,9 +47,7 @@ class Worker:
         handlers: Mapping[str, str] | None = None,
     ) -> None:
         self.settings = settings
-        self.engine = engine or create_engine(
-            settings.database_url.get_secret_value(), pool_size=2, pool_pre_ping=True
-        )
+        self.engine = engine or create_engine(settings.db_url(), pool_size=2, pool_pre_ping=True)
         self.handlers = dict(DEFAULT_HANDLERS if handlers is None else handlers)
         self._stop = threading.Event()
         self._housekeeping = maintenance.Every(3600)

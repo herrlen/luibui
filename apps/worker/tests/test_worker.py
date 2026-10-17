@@ -179,7 +179,11 @@ def test_progress_is_stored_only_while_running_and_cleared_at_the_end(engine: En
 
 
 def test_worker_passes_child_progress_to_the_scan(
-    engine: Engine, scratch_root: Path, migrated: str, monkeypatch: pytest.MonkeyPatch
+    engine: Engine,
+    worker_engine: Engine,
+    scratch_root: Path,
+    worker_url: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from luibui_worker import results
     from luibui_worker.settings import WorkerSettings
@@ -190,12 +194,12 @@ def test_worker_passes_child_progress_to_the_scan(
         results, "set_progress", lambda conn, sid, m: (gesehen.append(m), echt(conn, sid, m))
     )
     settings = WorkerSettings(
-        database_url=migrated,  # type: ignore[arg-type]
+        worker_database_url=worker_url,  # type: ignore[arg-type]
         scratch_root=scratch_root,
         worker_id="test-worker",
         kill_grace_seconds=1.0,
     )
-    w = Worker(settings, engine=engine, handlers={"scan": "luibui_worker.selftest:progress"})
+    w = Worker(settings, engine=worker_engine, handlers={"scan": "luibui_worker.selftest:progress"})
     scan_id = _scan(engine)
     enqueue(engine, "scan", payload={"scan_id": str(scan_id)})
     assert w.run_once() is True

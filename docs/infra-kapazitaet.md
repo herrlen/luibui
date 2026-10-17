@@ -94,7 +94,9 @@ zusätzlich erzwingt, fehlt auf dem Server:
 | `read_only`, `cap_drop: ALL`, `no-new-privileges` | nicht verfügbar | Container laufen weiter als Nicht-Root (`USER` im Image) |
 | `depends_on` mit Healthcheck | nicht verfügbar | API und Worker starten neu, bis Postgres bereit ist |
 | `tmpfs`, `pids_limit`, `stop_grace_period` | nicht verfügbar | – |
-| `:ro` bei Volumes | Format nur `<volume>:<mountpoint>` | `luibui-rules` ist im Worker beschreibbar |
+| `:ro` bei Volumes | Format nur `<volume>:<mountpoint>` | `luibui-rules` ist im Worker beschreibbar; der prüfende Kindprozess sieht es seit 2026-10-17 nur lesend (ADR-002) |
+| `cap_drop`, `security_opt`, seccomp-Profil | nicht verfügbar | seit 2026-10-17 im Kindprozess selbst: Namensräume für Nutzer, Netz, Mounts, PID, IPC, UTS, Landlock, Capabilities null, `no_new_privs`, eigener seccomp-Filter (ADR-002); nach dem Ausrollen mit `luibui-worker-selbsttest` im Worker prüfen |
+| eigene Datenbankrollen | ein Superuser-Zugang für alle | vorbereitet 2026-10-17 (ADR-003): `luibui_worker`, `luibui_ops`; einschalten mit `DB_ROLLEN=1 scripts/release.sh` |
 
 **Per SSH geprüft (21:20):** Der Worker läuft als Nutzer 10001 und darf auf `/scratch` schreiben
 (mittwald übernimmt den Eigentümer aus dem Image, setzt aber Modus 755 statt 700). **Der Worker

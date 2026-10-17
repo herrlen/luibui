@@ -1,6 +1,8 @@
 """Registration, login, logout, password reset, the current user and two-factor login (S2-6)."""
 
 import contextlib
+import hashlib
+import hmac
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -40,6 +42,7 @@ from luibui_api.security import (
     verify_password,
 )
 from luibui_api.settings import get_settings
+from luibui_api.storage import master_key
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -416,6 +419,49 @@ def registrieren(body: Registrierung, db: DbSession) -> dict[str, str]:
     return REGISTRIERT
 
 
+# --- known devices (SEC-7) --------------------------------------------------------------------
+# Failed logins for an address lock that address for a while. Without more, anyone could lock
+# out any account by failing on purpose. A browser that logged in successfully gets a signed
+# cookie; with it, the address lock does not apply (its own counter and the IP limit do).
+
+GERAET_COOKIE = "luibui_geraet"
+GERAET_TAGE = 180
+
+
+def _geraet_mac(user_id: uuid.UUID, nonce: str) -> str | None:
+    try:
+        schluessel = master_key()
+    except RuntimeError:  # no MASTER_KEY (local without storage): no known devices
+        return None
+    return hmac.new(schluessel, f"geraet:{user_id}:{nonce}".encode(), hashlib.sha256).hexdigest()
+
+
+def bekanntes_geraet(request: Request, user: User | None) -> str | None:
+    """The device ID if the request carries a valid device cookie for ``user``."""
+    wert = request.cookies.get(GERAET_COOKIE, "")
+    teile = wert.split(".")
+    if user is None or len(teile) != 3 or teile[0] != str(user.id) or len(teile[1]) > 64:
+        return None
+    mac = _geraet_mac(user.id, teile[1])
+    return teile[1] if mac is not None and hmac.compare_digest(mac, teile[2]) else None
+
+
+def geraet_merken(response: Response, user: User, nonce: str | None) -> None:
+    nonce = nonce or new_secret()
+    mac = _geraet_mac(user.id, nonce)
+    if mac is None:
+        return
+    response.set_cookie(
+        GERAET_COOKIE,
+        f"{user.id}.{nonce}.{mac}",
+        max_age=GERAET_TAGE * 86400,
+        path="/api/v1/auth",
+        secure=get_settings().session_cookie_secure,
+        httponly=True,
+        samesite="strict",
+    )
+
+
 ZU_VIELE_CODES = fehler(
     status.HTTP_429_TOO_MANY_REQUESTS,
     "zu_viele_versuche",
@@ -427,7 +473,10 @@ ZU_VIELE_CODES = fehler(
 def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSession) -> Ich:
     email = body.email.strip().lower()
     client = request.client.host if request.client else "unbekannt"
-    keys = (f"email:{email}", f"ip:{client}")
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    geraet = bekanntes_geraet(request, user)
+    # A known device counts its own failures instead of the address's (SEC-7).
+    keys = (f"ip:{client}", f"geraet:{geraet}" if geraet else f"email:{email}")
     limiter = login_limiter()
     if limiter.blocked(*keys):
         raise fehler(
@@ -435,7 +484,6 @@ def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSessio
             "zu_viele_versuche",
             "Zu viele Versuche, bitte später erneut",
         )
-    user = db.scalar(select(User).where(func.lower(User.email) == email))
     if not verify_password(user.password_hash if user else None, body.passwort) or user is None:
         limiter.hit(*keys)
         raise fehler(
@@ -456,10 +504,11 @@ def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSessio
         if ergebnis is zweifaktor.Ergebnis.FALSCH:
             limiter.hit(*keys)
             raise fehler(status.HTTP_401_UNAUTHORIZED, "totp_falsch", "Code falsch")
-    limiter.reset(f"email:{email}")
+    limiter.reset(keys[1])
     user.last_login_at = datetime.now(UTC)
     audit(db, user.id, "konto.angemeldet", "user", user.id)
     start_session(db, response, user)
+    geraet_merken(response, user, geraet)
     db.commit()
     return _ich(user)
 

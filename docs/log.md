@@ -2878,3 +2878,20 @@ Fenster ±30 s beliebig oft an; falsche Codes zählten nur im allgemeinen Login-
 **Tests:** Code doppelt, älterer nach neuerem, Sperre nach fünf Fehlern samt Mail, Ende der
 Wartezeit. Die API-Tests haben eine eigene TOTP-Uhr (`conftest.totp_code`), damit sie nicht 30 s
 auf den nächsten Code warten.
+
+## 2026-10-17 – SEC-7: Fremde können ein Konto nicht mehr aussperren
+
+**Anlass:** Befund 5 (Login-Sperre). Im Code bestätigt: Zehn falsche Passwörter für eine Adresse
+sperrten sie 15 Minuten für alle (Schlüssel `email:` in `login_limiter`), egal von wo.
+
+**Neu:** Nach einer erfolgreichen Anmeldung bekommt der Browser das Cookie `luibui_geraet`
+(Konto-ID, Zufallswert, HMAC mit `MASTER_KEY`; 180 Tage, `Path=/api/v1/auth`, HttpOnly, Secure,
+SameSite=Strict). Mit gültigem Cookie zählt die Anmeldung gegen einen eigenen Zähler dieses Geräts
+statt gegen die Adresse; die Grenze je IP gilt immer. Ohne oder mit gefälschtem Cookie bleibt alles
+wie bisher, auch die gleiche Antwort für bekannte und unbekannte Adressen. Datenschutzerklärung
+Abschnitt 8 nennt das neue Cookie (einwilligungsfrei, § 25 Abs. 2 Nr. 2 TDDDG).
+
+**Tests:** Angriff von zwölf Adressen sperrt fremde Geräte, nicht das bekannte; das bekannte hat
+seine eigene Grenze; gefälschtes Cookie zählt als unbekannt; Cookie-Attribute.
+
+**Offen (Len):** Text in der Datenschutzerklärung prüfen (nicht anwaltlich geprüft).

@@ -212,10 +212,18 @@ export function Datenschutz() {
           wir das Cookie <code>luibui_sprache</code> (siehe unten).
         </p>
         <p>
-          <strong>app.luibui.com</strong> setzt für die Anmeldung genau ein Cookie, sobald du dich anmeldest:{" "}
-          <code>__Host-luibui_session</code>. Es enthält dein Sitzungstoken, gilt 14 Tage, ist für Skripte im Browser nicht
+          <strong>app.luibui.com</strong> setzt für die Anmeldung zwei Cookies, sobald du dich anmeldest:{" "}
+          <code>__Host-luibui_session</code> enthält dein Sitzungstoken, gilt 14 Tage, ist für Skripte im Browser nicht
           lesbar (HttpOnly), wird nur über HTTPS übertragen (Secure), gilt nur für app.luibui.com und wird nicht an fremde
           Seiten mitgeschickt (SameSite=Lax). Beim Abmelden wird es gelöscht.
+        </p>
+        <p>
+          <code>luibui_geraet</code> merkt sich, dass sich dieser Browser schon einmal erfolgreich bei deinem Konto angemeldet
+          hat. Es enthält die Kennung deines Kontos, eine Zufallszahl und eine Signatur, gilt 180 Tage, nur für die
+          Anmeldeseiten von app.luibui.com, ist für Skripte nicht lesbar (HttpOnly), wird nur über HTTPS übertragen (Secure)
+          und nie an fremde Seiten mitgeschickt (SameSite=Strict). Wozu: Nach vielen falschen Passwörtern sperren wir die
+          Anmeldung für eine Adresse eine Weile. Mit diesem Cookie gilt die Sperre nicht für deinen Browser, so dass Fremde
+          dich nicht absichtlich aussperren können.
         </p>
         <p>
           <code>luibui_sprache</code> merkt sich, ob du die Seiten auf Deutsch oder Englisch sehen willst. Es enthält nur „de“
@@ -224,9 +232,9 @@ export function Datenschutz() {
           an fremde Seiten mitgeschickt (SameSite=Lax).
         </p>
         <p>
-          Beide Cookies sind nach § 25 Abs. 2 Nr. 2 TDDDG einwilligungsfrei: ohne das Sitzungscookie ist keine Anmeldung
-          möglich, und das Sprachcookie setzen wir nur auf deine ausdrückliche Wahl, um die Seiten in der gewünschten Sprache
-          auszuliefern. Weitere Cookies gibt es nicht. Deshalb gibt es kein Einwilligungsbanner.
+          Alle drei Cookies sind nach § 25 Abs. 2 Nr. 2 TDDDG einwilligungsfrei: ohne das Sitzungscookie ist keine Anmeldung
+          möglich, das Gerätecookie schützt die Anmeldung zu deinem Konto vor Aussperrung, und das Sprachcookie setzen wir nur
+          auf deine ausdrückliche Wahl, um die Seiten in der gewünschten Sprache auszuliefern. Weitere Cookies gibt es nicht. Deshalb gibt es kein Einwilligungsbanner.
         </p>
       </section>
 

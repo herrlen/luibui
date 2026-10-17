@@ -412,3 +412,43 @@ def test_the_wait_ends_and_the_right_code_resets_the_count(
         row = conn.execute(text("SELECT totp_fehlversuche, totp_gesperrt_bis FROM users")).one()
     engine.dispose()
     assert tuple(row) == (0, None)
+
+
+# --- SEC-7: strangers cannot lock an account out of its known devices --------------------------
+
+
+def _anmelden(c, passwort: str = PW):  # type: ignore[no-untyped-def]
+    return c.post("/api/v1/auth/anmelden", json={"email": "anna@example.org", "passwort": passwort})
+
+
+def test_failed_logins_of_others_do_not_lock_a_known_device(api: Api) -> None:
+    anna = api.user("anna@example.org")  # logged in once: the browser is known now
+    assert "luibui_geraet" in anna.cookies
+    for i in range(12):  # an attacker from many addresses
+        _anmelden(api.client(ip=f"203.0.113.{i}"), "falsches-passwort")
+    fremd = api.client(ip="198.51.100.7")
+    assert _anmelden(fremd).status_code == 429  # an unknown device waits
+    assert _anmelden(anna).status_code == 200  # the known one does not
+
+
+def test_a_known_device_still_has_its_own_limit_and_a_forged_one_counts_as_unknown(
+    api: Api,
+) -> None:
+    anna = api.user("anna@example.org")
+    for _ in range(10):
+        assert _anmelden(anna, "falsches-passwort").status_code == 401
+    assert _anmelden(anna).status_code == 429
+    gefaelscht = api.client(ip="198.51.100.8")
+    wert = anna.cookies["luibui_geraet"]
+    gefaelscht.cookies.set("luibui_geraet", wert[:-4] + "0000", path="/api/v1/auth")
+    for i in range(10):
+        _anmelden(api.client(ip=f"203.0.113.{i}"), "falsches-passwort")
+    assert _anmelden(gefaelscht).status_code == 429
+
+
+def test_device_cookie_is_scoped_and_strict(api: Api) -> None:
+    api.user("anna@example.org")
+    _, r = login(api, "anna@example.org")
+    geraet = next(h for h in r.headers.get_list("set-cookie") if h.startswith("luibui_geraet="))
+    for attr in ("HttpOnly", "Secure", "Path=/api/v1/auth", "SameSite=strict"):
+        assert attr in geraet

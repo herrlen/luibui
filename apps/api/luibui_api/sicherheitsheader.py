@@ -52,16 +52,18 @@ class SicherheitsHeader:
 
         async def senden(message: Message) -> None:
             if message["type"] == "http.response.start":
+                # A route's own "no-store" (e.g. "private, no-store") stays; anything else that
+                # would let an authenticated answer be cached is replaced.
                 headers = [
                     (k, v)
                     for k, v in message.get("headers", [])
-                    if not (angemeldet and k.lower() == b"cache-control")
+                    if not (angemeldet and k.lower() == b"cache-control" and b"no-store" not in v)
                 ]
                 vorhanden = {k.lower() for k, _ in headers}
                 headers += [(k, v) for k, v in IMMER if k not in vorhanden]
                 if mit_csp and b"content-security-policy" not in vorhanden:
                     headers.append((b"content-security-policy", CSP))
-                if angemeldet:
+                if angemeldet and b"cache-control" not in vorhanden:
                     headers.append((b"cache-control", b"no-store"))
                 message["headers"] = headers
             await send(message)

@@ -20,6 +20,8 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from pydantic import BaseModel
+from sqlalchemy import delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from luibui_api import guthaben
@@ -27,7 +29,7 @@ from luibui_api.audit import audit
 from luibui_api.auth import AnnahmeOffen, CurrentCaller, DbSession, SessionCaller, get_owned
 from luibui_api.db import _sessionmaker
 from luibui_api.errors import fehler
-from luibui_api.models import Project, User
+from luibui_api.models import Project, User, WebhookLieferung
 from luibui_api.settings import get_settings
 from luibui_api.storage import master_key
 from luibui_api.storage.crypto import DecryptionError, unwrap_key, wrap_key
@@ -139,6 +141,45 @@ def _pruefen(project_id: uuid.UUID) -> None:
             log.exception("webhook check for project %s failed", project_id)
 
 
+LIEFER_ID_HEADER = (
+    "x-github-delivery",
+    "x-forgejo-delivery",
+    "x-gitea-delivery",
+    "x-gitlab-event-uuid",
+)
+LIEFERUNGEN_BEHALTEN = timedelta(days=90)
+
+
+def lieferung_neu(
+    db: Session, project: Project, headers: dict[str, str], body: bytes, jetzt: datetime
+) -> bool:
+    """Record a verified delivery; False if it (or its body) came before (SEC-9).
+
+    The signature covers only the body, the delivery ID header can be changed freely, so a
+    captured delivery is recognised by the hash of its body; the ID catches a resend with a
+    different body. GitHub's "Redeliver" of a delivery that started a check is ignored too.
+    """
+    liefer_id = next((headers[h][:100] for h in LIEFER_ID_HEADER if headers.get(h)), None)
+    db.execute(
+        delete(WebhookLieferung).where(
+            WebhookLieferung.project_id == project.id,
+            WebhookLieferung.created_at < jetzt - LIEFERUNGEN_BEHALTEN,
+        )
+    )
+    neu = db.execute(
+        pg_insert(WebhookLieferung)
+        .values(
+            owner_id=project.owner_id,
+            project_id=project.id,
+            liefer_id=liefer_id,
+            inhalt_sha256=hashlib.sha256(body).hexdigest(),
+        )
+        .on_conflict_do_nothing()
+        .returning(WebhookLieferung.id)
+    ).first()
+    return neu is not None
+
+
 @router.post("/api/v1/webhooks/{project_id}", dependencies=[AnnahmeOffen])
 async def webhook(
     project_id: uuid.UUID, request: Request, db: DbSession, hintergrund: BackgroundTasks
@@ -170,6 +211,8 @@ async def webhook(
     jetzt = datetime.now(UTC)
     if project.webhook_letzter_lauf and jetzt - project.webhook_letzter_lauf < ABSTAND:
         return {"status": "ignoriert", "grund": "höchstens eine Prüfung pro Minute"}
+    if not lieferung_neu(db, project, headers, body, jetzt):
+        return {"status": "ignoriert", "grund": "schon erhalten"}
     project.webhook_letzter_lauf = jetzt
     db.commit()
     hintergrund.add_task(_pruefen, project.id)

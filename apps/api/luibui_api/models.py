@@ -541,3 +541,27 @@ class CreditEntry(Base):
             postgresql_where=text("grund = 'erstattung'"),
         ),
     )
+
+
+class WebhookLieferung(Base):
+    """A verified webhook delivery that started a check (SEC-9). The signature covers only the
+    body, so the body's hash is the key that matters; the delivery ID header catches the rest."""
+
+    __tablename__ = "webhook_lieferungen"
+    __table_args__ = (
+        UniqueConstraint("project_id", "inhalt_sha256", name="uq_webhook_lieferung_inhalt"),
+        Index(
+            "uq_webhook_lieferung_id",
+            "project_id",
+            "liefer_id",
+            unique=True,
+            postgresql_where=text("liefer_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    liefer_id: Mapped[str | None] = mapped_column(String(100))
+    inhalt_sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _created()

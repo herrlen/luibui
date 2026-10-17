@@ -29,6 +29,7 @@ EXPECTED_TABLES = {
     "email_tokens",
     "payments",
     "credit_entries",
+    "webhook_lieferungen",
 }
 # Tables without owner_id and why: users is the owner itself; audit_log records the actor instead.
 WITHOUT_OWNER = {"users", "audit_log"}

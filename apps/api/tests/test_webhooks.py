@@ -203,3 +203,32 @@ def test_new_findings_of_a_push_check_are_mailed(
     with _sessionmaker()() as db:
         push_auswerten(db, jetzt)
     assert FakeSMTP.sent == []
+
+
+def test_a_captured_delivery_cannot_be_replayed(api: Api, klone: list[str], _migrated: str) -> None:
+    """SEC-9: the signature covers only the body; a resent body or delivery ID starts nothing."""
+    from sqlalchemy import create_engine, text
+
+    _, pid, geheimnis = einrichten(api)
+    c = api.client(base_url="https://api.luibui.com")
+
+    def senden(body: bytes, liefer_id: str) -> Any:
+        engine = create_engine(_migrated)
+        with engine.begin() as conn:  # past the one-per-minute limit each time
+            conn.execute(text("UPDATE projects SET webhook_letzter_lauf = :t"),
+                         {"t": datetime.now(UTC) - timedelta(minutes=2)})  # fmt: skip
+        engine.dispose()
+        sig = "sha256=" + hmac.new(geheimnis.encode(), body, hashlib.sha256).hexdigest()
+        return c.post(
+            f"/api/v1/webhooks/{pid}",
+            content=body,
+            headers={"X-Hub-Signature-256": sig, "X-GitHub-Event": "push",
+                     "X-GitHub-Delivery": liefer_id},
+        ).json()  # fmt: skip
+
+    erste = push()
+    assert senden(erste, "d-1") == {"status": "geplant"}
+    assert senden(erste, "d-2") == {"status": "ignoriert", "grund": "schon erhalten"}
+    assert senden(push(after="1" * 40), "d-1") == {"status": "ignoriert", "grund": "schon erhalten"}
+    assert senden(push(after="2" * 40), "d-3") == {"status": "geplant"}
+    assert pruefungen(_migrated, pid) == 2

@@ -2909,3 +2909,19 @@ Origin aufgelöst bei ihr bleibt. Sonst `/`.
 
 **Tests:** `test_weiter.py` (Tab, Zeilenumbrüche, Leerzeichen, geschütztes Leerzeichen, Backslash,
 `//`, absolute URL), `sprache.test.ts` ebenso.
+
+## 2026-10-17 – SEC-9: Webhook-Lieferungen lassen sich nicht wiederholen
+
+**Anlass:** Befund 5. Im Code bestätigt: `routes/webhooks.py` prüfte Signatur und „höchstens eine pro
+Minute“, merkte sich aber keine Lieferung. Wer eine signierte Lieferung mitschneidet, konnte sie
+jede Minute erneut schicken und bezahlte Prüfungen auslösen.
+
+**Neu:** Migration `0017_webhook_lieferungen`. Jede Lieferung, die eine Prüfung startet, wird je
+Projekt (mit `owner_id`) mit dem SHA-256 ihres Inhalts und der Liefer-ID (`X-GitHub-Delivery`, `X-Forgejo-Delivery`,
+`X-Gitea-Delivery`, `X-Gitlab-Event-UUID`) gespeichert, beide eindeutig. Gleicher Inhalt oder
+gleiche ID: „schon erhalten“, keine Prüfung. Der Inhalt zählt, weil die Signatur nur ihn deckt
+und die ID frei änderbar ist. Einträge älter als 90 Tage werden beim nächsten Eingang gelöscht;
+mit dem Projekt verschwinden sie ganz. „Redeliver“ in GitHub startet eine schon gestartete
+Prüfung nicht noch einmal.
+
+**Tests:** gleicher Inhalt mit neuer ID, gleiche ID mit neuem Inhalt, neuer Push.

@@ -364,7 +364,9 @@ def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSessio
     if not verify_password(user.password_hash if user else None, body.passwort) or user is None:
         limiter.hit(*keys)
         raise fehler(
-            status.HTTP_401_UNAUTHORIZED, "anmeldung_falsch", "E-Mail oder Passwort falsch"
+            status.HTTP_401_UNAUTHORIZED,
+            "anmeldung_falsch",
+            "E-Mail-Adresse oder Passwort stimmt nicht",
         )
     if user.totp_confirmed_at is not None:
         secret = decrypt_totp_secret(user.id, user.totp_secret_enc or b"")

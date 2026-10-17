@@ -306,7 +306,7 @@ def test_error_format_is_uniform_and_never_echoes_input(api: Api) -> None:
         "/api/v1/auth/anmelden", json={"email": "x@example.org", "passwort": "geheim-123"}
     )
     assert wrong.json() == {
-        "detail": {"code": "anmeldung_falsch", "text": "E-Mail oder Passwort falsch"}
+        "detail": {"code": "anmeldung_falsch", "text": "E-Mail-Adresse oder Passwort stimmt nicht"}
     }
     invalid = c.post("/api/v1/auth/registrieren", json={"email": "x", "passwort": "kurz-geheim"})
     assert invalid.status_code == 422

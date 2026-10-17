@@ -4,7 +4,7 @@
 
 export const FEHLER_EN: Record<string, string> = {
   adresse_vergeben: "There is now another account for this address.",
-  anmeldung_falsch: "Email or password incorrect",
+  anmeldung_falsch: "Email address or password is incorrect",
   bestaetigung_fehlt: "Please type “LÖSCHEN”",
   bezahlung_aus: "Payment has not been set up yet.",
   browser_anmeldung_noetig: "Only possible when logged in through the browser",

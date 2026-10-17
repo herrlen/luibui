@@ -2692,3 +2692,32 @@ setzt ein Passwort; in den Einstellungen gibt es „Passwort zurücksetzen“.
 **Offen:**
 - `apps/worker/tests/test_runner.py::test_timeout_kills_the_whole_process_group` schlägt in der
   Cloud-Sandbox auch ohne diese Änderung fehl (Enkelprozess als Zombie ohne Init); nicht verändert.
+
+## 2026-10-17 – AUTH-2: fehlgeschlagene Anmeldung sichtbar, Link darunter
+
+**Anlass:** In der Schwester-App wytboard sah die Fehlermeldung nach einem falschen Passwort wie Fließtext
+aus; es wirkte, als lade die Seite nur neu. Len hat die Regeln für alle Apps festgelegt: eine neutrale
+Meldung ohne Auskunft über das Konto, ein deutlich sichtbarer Fehlerkasten mit `role="alert"`, direkt
+darunter „Link senden“, sichtbare Rückmeldung bei jedem Fehlversuch, Passwortformulare nie per GET.
+
+**Bestand geprüft:**
+- `users.password_hash` ist NOT NULL – ein Konto ohne Passwort gibt es nicht. Der automatische Link
+  für solche Konten (Teil der Regel) entfällt hier; gebaut wurde er nicht.
+- Die API antwortet für falsches Passwort und unbekannte Adresse schon gleich (401 `anmeldung_falsch`,
+  `verify_password(None, …)` rechnet trotzdem einen Hash). Unverändert.
+- Alle Formulare senden per POST, `lib/formulare.test.ts` prüft das. Unverändert.
+- Fehlerkasten (`Meldung`) mit `role="alert"` gab es, aber eine zweite, gleichlautende Falscheingabe
+  änderte nichts Sichtbares, und der Weg zu „Passwort vergessen?“ stand erst unter dem Anmeldeknopf.
+
+**Neu:**
+- Text der Meldung wie in den anderen Apps: „E-Mail-Adresse oder Passwort stimmt nicht“ / „Email address
+  or password is incorrect“ (Code `anmeldung_falsch` unverändert).
+- Anmelden (`anmelden/Anmelden.tsx`): Die Meldung verschwindet beim Absenden und kommt mit der Antwort
+  wieder (Vorleser melden sie erneut), Kasten mit rotem Rand, ab dem zweiten Fehlversuch „2. Fehlversuch“
+  usw. Direkt darunter „Passwort vergessen?“ mit dem Knopf „Link zum Neusetzen senden“, der die
+  eingetippte Adresse an `/auth/passwort-vergessen` schickt (dieselbe neutrale Antwort und dasselbe
+  Limit wie die Seite „Passwort vergessen“). Gilt auch bei `zu_viele_versuche`. Deutsch und Englisch.
+- Keine neue Route, deshalb kein neuer Regel-9-Test.
+
+**Tests:** `pnpm lint`, `pnpm test` (83) grün; `apps/api/tests/test_auth.py` gegen Postgres 34 grün,
+ruff und mypy sauber.

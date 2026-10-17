@@ -50,7 +50,9 @@ from luibui_api.routes.auth import (
     login_limiter,
     reset_limiter,
     reset_link_anlegen,
+    reset_links_entwerten,
     reset_mail_senden,
+    tokens_widerrufen,
 )
 from luibui_api.security import (
     PASSWORD_MAX,
@@ -119,23 +121,29 @@ def speicher(caller: SessionCaller, db: DbSession) -> Speicher:
 
 class PasswortAendern(Nachweis):
     neu: Passwort
+    tokens_widerrufen: bool = False
+    """Also revoke every API token (UI: for when the old password may be known to others)."""
 
 
 @router.post("/passwort")
 def passwort_aendern(
     body: PasswortAendern, caller: SessionCaller, db: DbSession
-) -> dict[str, bool]:
-    """Needs the current password (and code). Ends every other session, keeps this one."""
+) -> dict[str, bool | int]:
+    """Needs the current password (and code). Ends every other session, keeps this one; open
+    reset links stop working; API tokens only on request (``tokens_widerrufen``)."""
     user = db.merge(caller.user)
     _pruefen(user, body)
+    now = datetime.now(UTC)
     user.password_hash = hash_password(body.neu)
     andere = delete(UserSession).where(UserSession.owner_id == user.id)
     if caller.session_id is not None:
         andere = andere.where(UserSession.id != caller.session_id)
     db.execute(andere)
-    audit(db, user.id, "konto.passwort_geaendert", "user", user.id)
+    reset_links_entwerten(db, user.id, now)
+    widerrufen = tokens_widerrufen(db, user.id, now) if body.tokens_widerrufen else 0
+    audit(db, user.id, "konto.passwort_geaendert", "user", user.id, tokens_widerrufen=widerrufen)
     db.commit()
-    return {"geaendert": True}
+    return {"geaendert": True, "tokens_widerrufen": widerrufen}
 
 
 @router.post("/passwort-zuruecksetzen", status_code=status.HTTP_202_ACCEPTED)

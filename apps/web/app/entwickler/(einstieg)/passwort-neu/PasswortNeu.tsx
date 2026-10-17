@@ -10,7 +10,7 @@ import { zweisprachig } from "@/lib/i18n/sprache";
 
 const TEXT = zweisprachig({
   de: {
-    fertig: "Dein neues Passwort gilt. Du bist auf allen Geräten abgemeldet.",
+    fertig: "Dein neues Passwort gilt. Du bist auf allen Geräten abgemeldet, deine API-Tokens sind widerrufen.",
     anmelden: "Anmelden",
     ungleich: "Die beiden Passwörter stimmen nicht überein.",
     neu: "Neues Passwort (mindestens 12 Zeichen)",
@@ -18,7 +18,7 @@ const TEXT = zweisprachig({
     speichern: "Passwort speichern",
   },
   en: {
-    fertig: "Your new password is in effect. You have been logged out on all devices.",
+    fertig: "Your new password is in effect. You have been logged out on all devices and your API tokens are revoked.",
     anmelden: "Log in",
     ungleich: "The two passwords do not match.",
     neu: "New password (at least 12 characters)",

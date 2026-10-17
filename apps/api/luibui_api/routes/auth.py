@@ -10,7 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 from reportlab.graphics.barcode import qrencoder
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from luibui_api import guthaben, mail
@@ -24,7 +24,7 @@ from luibui_api.auth import (
     start_session,
 )
 from luibui_api.errors import fehler
-from luibui_api.models import EmailToken, User, UserSession
+from luibui_api.models import EmailToken, Token, User, UserSession
 from luibui_api.ratelimit import RateLimiter
 from luibui_api.security import (
     PASSWORD_MAX,
@@ -276,7 +276,8 @@ def reset_mail_senden(email: str, secret: str) -> None:
         "luibui: Neues Passwort festlegen",
         "Hallo,\n\nfür dein luibui-Konto wurde ein neues Passwort angefordert. Mit diesem Link "
         f"legst du es fest:\n\n{link}\n\nDer Link gilt {RESET_MINUTEN} Minuten und nur "
-        "einmal. Danach bist du auf allen Geräten abgemeldet.\n\nHast du das nicht "
+        "einmal. Danach bist du auf allen Geräten abgemeldet, und deine API-Tokens sind "
+        "widerrufen.\n\nHast du das nicht "
         "angefordert, ignoriere diese Mail; dein Passwort bleibt unverändert.\n\n"
         "-- \nluibui · luibui.com · Diese Mail wurde automatisch verschickt.\n",
     )
@@ -306,7 +307,8 @@ def passwort_vergessen(body: PasswortVergessen, request: Request, db: DbSession)
 
 @router.post("/passwort-neu")
 def passwort_neu(body: PasswortNeu, db: DbSession) -> dict[str, bool]:
-    """Sets the new password and ends every session. Two-factor login stays on."""
+    """Sets the new password, ends every session and revokes every API token (SEC-5); other open
+    reset links stop working. Two-factor login stays on."""
     now = datetime.now(UTC)
     token = db.scalar(
         select(EmailToken)
@@ -325,9 +327,35 @@ def passwort_neu(body: PasswortNeu, db: DbSession) -> dict[str, bool]:
         raise fehler(status.HTTP_400_BAD_REQUEST, "link_ungueltig", "Der Link ist ungültig.")
     user.password_hash = hash_password(body.passwort)
     db.execute(delete(UserSession).where(UserSession.owner_id == user.id))
-    audit(db, user.id, "konto.passwort_geaendert", "user", user.id)
+    # Whoever had the old password may have made API tokens and asked for more reset links.
+    widerrufen = tokens_widerrufen(db, user.id, now)
+    reset_links_entwerten(db, user.id, now)
+    audit(db, user.id, "konto.passwort_geaendert", "user", user.id, tokens_widerrufen=widerrufen)
     db.commit()
     return {"geaendert": True}
+
+
+def tokens_widerrufen(db: DbSession, owner_id: uuid.UUID, now: datetime) -> int:
+    """Revoke every active API token of the account. Returns how many."""
+    result = db.execute(
+        update(Token)
+        .where(Token.owner_id == owner_id, Token.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+def reset_links_entwerten(db: DbSession, owner_id: uuid.UUID, now: datetime) -> None:
+    """Mark every open password link of the account as used."""
+    db.execute(
+        update(EmailToken)
+        .where(
+            EmailToken.owner_id == owner_id,
+            EmailToken.zweck == "passwort",
+            EmailToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
 
 
 # --- registration ------------------------------------------------------------------------------
@@ -488,6 +516,11 @@ def totp_bestaetigen(body: TotpCode, caller: SessionCaller, db: DbSession) -> Ic
     if not verify_totp(secret, body.code):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Code falsch")
     user.totp_confirmed_at = datetime.now(UTC)
+    # Sessions opened with the password alone end; this one stays (SEC-5).
+    andere = delete(UserSession).where(UserSession.owner_id == user.id)
+    if caller.session_id is not None:
+        andere = andere.where(UserSession.id != caller.session_id)
+    db.execute(andere)
     audit(db, user.id, "konto.totp_aktiviert", "user", user.id)
     db.commit()
     return _ich(user)

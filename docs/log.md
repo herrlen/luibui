@@ -2840,3 +2840,20 @@ dem eben gewählten Passwort (unbestätigte Konten dürfen sich wie bisher anmel
 
 **Tests:** gleiche Antwort für neu und bekannt, keine Sitzung, Mail-Grenze, kein zweites Konto;
 der Test-Helfer `Api.user` registriert und meldet sich danach an. Web: lint, 83 Tests grün.
+
+## 2026-10-17 – SEC-5: Passwort-Reset widerruft Tokens, Zwei-Faktor beendet andere Sitzungen
+
+**Anlass:** Befund 5 (Reset). Im Code bestätigt: `/auth/passwort-neu` beendete Sitzungen, ließ aber
+API-Tokens und weitere offene Reset-Links gültig; das Einschalten der Zwei-Faktor-Anmeldung ließ
+Sitzungen bestehen, die nur mit dem Passwort geöffnet wurden.
+
+**Neu:**
+- Reset über den Link: alle Sitzungen enden (wie bisher), **alle API-Tokens werden widerrufen**,
+  alle anderen offenen Passwort-Links gelten als benutzt. Mail und Seite sagen es.
+- Passwort ändern im Konto: andere Sitzungen enden (wie bisher), offene Passwort-Links verfallen;
+  API-Tokens nur auf Wunsch (Kästchen „Auch alle API-Tokens widerrufen“ mit Hinweis, Feld
+  `tokens_widerrufen`; Antwort nennt die Zahl). Audit-Log mit der Zahl der widerrufenen Tokens.
+- Zwei-Faktor einschalten beendet alle anderen Sitzungen, die aktuelle bleibt.
+
+**Tests:** Token nach Reset 401, älterer Reset-Link 400; Passwortänderung ohne/mit Widerruf;
+zweite Sitzung nach 2FA-Aktivierung 401.

@@ -432,3 +432,64 @@ def test_email_links_are_not_interchangeable_with_other_links(api: Api, mails: l
     token = _link(mails)
     r = api.client().post("/api/v1/auth/email-bestaetigen", json={"token": token})
     assert r.status_code == 400
+
+
+# --- SEC-5: what a password reset, a password change and 2FA end ------------------------------
+
+
+def _bearer(api: Api, token: str) -> int:
+    c = api.client(base_url="https://api.luibui.com")
+    return c.get("/api/v1/projects", headers={"Authorization": f"Bearer {token}"}).status_code
+
+
+def test_reset_revokes_api_tokens_and_other_reset_links(api: Api, post: list[Any]) -> None:
+    a = api.user("anna@example.org")
+    token = a.post("/api/v1/tokens", json={"name": "ci"}).json()["token"]
+    assert _bearer(api, token) == 200
+    c = api.client()
+    c.post("/api/v1/auth/passwort-vergessen", json={"email": "anna@example.org"})
+    erster = _link(post)
+    c.post("/api/v1/auth/passwort-vergessen", json={"email": "anna@example.org"})
+    zweiter = _link(post)
+    neu = "ein-ganz-neues-passwort"
+    assert (
+        c.post("/api/v1/auth/passwort-neu", json={"token": zweiter, "passwort": neu}).status_code
+        == 200
+    )
+    assert _bearer(api, token) == 401
+    wieder = c.post(
+        "/api/v1/auth/passwort-neu", json={"token": erster, "passwort": "noch-ein-anderes"}
+    )
+    assert wieder.status_code == 400
+
+
+def test_password_change_revokes_tokens_only_on_request(api: Api, post: list[Any]) -> None:
+    a = api.user("anna@example.org")
+    token = a.post("/api/v1/tokens", json={"name": "ci"}).json()["token"]
+    api.client().post("/api/v1/auth/passwort-vergessen", json={"email": "anna@example.org"})
+    offen = _link(post)
+    r = a.post("/api/v1/konto/passwort", json={"passwort": PW, "neu": "zweites-langes-passwort"})
+    assert r.json() == {"geaendert": True, "tokens_widerrufen": 0}
+    assert _bearer(api, token) == 200
+    alt = api.client().post("/api/v1/auth/passwort-neu", json={"token": offen, "passwort": PW})
+    assert alt.status_code == 400  # the open reset link died with the change
+    r = a.post(
+        "/api/v1/konto/passwort",
+        json={
+            "passwort": "zweites-langes-passwort",
+            "neu": "drittes-langes-passwort",
+            "tokens_widerrufen": True,
+        },
+    )
+    assert r.json() == {"geaendert": True, "tokens_widerrufen": 1}
+    assert _bearer(api, token) == 401
+    assert a.get("/api/v1/auth/ich").status_code == 200  # this session stays
+
+
+def test_enabling_two_factor_ends_other_sessions(api: Api) -> None:
+    a = api.user("anna@example.org")
+    zweites, r = login(api, "anna@example.org")
+    assert r.status_code == 200
+    enable_totp(a)
+    assert zweites.get("/api/v1/auth/ich").status_code == 401
+    assert a.get("/api/v1/auth/ich").status_code == 200

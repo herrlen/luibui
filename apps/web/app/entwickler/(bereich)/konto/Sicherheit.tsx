@@ -29,6 +29,9 @@ const TEXT = zweisprachig({
     neu: "Neues Passwort (mindestens 12 Zeichen)",
     wiederholen: "Neues Passwort wiederholen",
     geaendert: "Passwort geändert. Alle anderen Sitzungen sind abgemeldet.",
+    tokensWiderrufen: "Auch alle API-Tokens widerrufen",
+    tokensHinweis:
+      "Empfohlen, wenn jemand anderes das alte Passwort kennen könnte: Tokens für CLI und CI hören dann sofort auf zu funktionieren und müssen neu angelegt werden. Nach „Passwort vergessen“ geschieht das immer.",
     passwortAendern: "Passwort ändern",
     linkGeschickt: (adresse: string) => adresse,
     ungueltig: "Keine gültige E-Mail-Adresse.",
@@ -60,6 +63,9 @@ const TEXT = zweisprachig({
     neu: "New password (at least 12 characters)",
     wiederholen: "Repeat new password",
     geaendert: "Password changed. All other sessions have been logged out.",
+    tokensWiderrufen: "Also revoke all API tokens",
+    tokensHinweis:
+      "Recommended if someone else might know the old password: tokens for the CLI and CI stop working at once and have to be created again. After “Forgot password” this always happens.",
     passwortAendern: "Change password",
     linkGeschickt: (adresse: string) =>
       `We have sent a link to ${adresse}. Your address changes only once you click it.`,
@@ -245,6 +251,7 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
           passwort: f.get("passwort"),
           neu: f.get("neu"),
           code: String(f.get("code") ?? "").replace(/\s/g, "") || undefined,
+          tokens_widerrufen: f.get("tokens_widerrufen") === "ja",
         });
         setLaeuft(false);
         if (r.ok) {
@@ -273,6 +280,15 @@ export function PasswortAendern({ totp }: { totp: boolean }) {
         required
       />
       {totp ? <Feld label={t.code} name="code" {...CODE} required /> : null}
+      <div className="flex flex-col gap-1">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="tokens_widerrufen" value="ja" aria-describedby="tokens-hinweis" />{" "}
+          {t.tokensWiderrufen}
+        </label>
+        <p id="tokens-hinweis" className="text-sm text-muted">
+          {t.tokensHinweis}
+        </p>
+      </div>
       <Meldung text={fehler} />
       {erledigt ? (
         <p role="status" className="text-sm text-gruen">

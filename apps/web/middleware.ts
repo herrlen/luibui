@@ -48,5 +48,7 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   // Files from public/ are served as they are, on both hosts.
-  matcher: ["/((?!_next/|api/|healthz|favicon\\.(?:ico|svg)|apple-touch-icon\\.png|beispielbericht\\.pdf|robots\\.txt).*)"],
+  matcher: [
+    "/((?!_next/|api/|healthz|\\.well-known/security\\.txt|favicon\\.(?:ico|svg)|apple-touch-icon\\.png|beispielbericht\\.pdf|robots\\.txt).*)",
+  ],
 };

@@ -2964,3 +2964,19 @@ Tests: `test_sicherheitsheader.py`, `lib/csp.test.ts`.
 
 **Offen:** Nach dem Ausrollen einmal im echten Browser die Konsole auf CSP-Meldungen ansehen
 (Anmelden, Bericht, Upload, PayPal-Rücksprung).
+
+## 2026-10-17 – SEC-13: security.txt, `/health` bleibt
+
+**Neu:** `https://luibui.com/.well-known/security.txt` (und auf app.luibui.com) nach RFC 9116:
+Kontakt `security@luibui.com` aus `SECURITY.md`, dahinter `hallo@luibui.com`, `Expires` 17.10.2027,
+Sprachen de/en, `Canonical`. Kein Link aufs Repository (die Oberfläche verlinkt keinen Quellcode).
+Die Middleware schreibt den Pfad nicht in eine Seite um. Test: Pflichtfelder, `Expires` in der
+Zukunft und höchstens 400 Tage entfernt (der Test schlägt nach Ablauf fehl und erinnert so).
+
+**`/health`:** nennt weiter Version (Commit) und Engine-Version. Das Repository ist öffentlich
+(CLAUDE.md, Len 03.10.2026), der Commit verrät also nichts, was nicht ohnehin einsehbar ist, und
+`scripts/release.sh` braucht ihn. Unverändert.
+
+**Offen (Len):** `SECURITY.md` trägt noch „TODO(Len): Postfach einrichten“ für `security@luibui.com`.
+Gibt es das Postfach nicht, kommt die Mail nicht an; dann greift der zweite Kontakt. `Expires`
+jährlich erneuern.

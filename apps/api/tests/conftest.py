@@ -98,6 +98,31 @@ def api(_migrated: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iter
     login_limiter.cache_clear()
 
 
+class Uhr:
+    """Clock for TOTP checks (``security._jetzt``): each ``totp_code`` is one step later, so a
+    test can use as many codes as it needs without waiting 30 seconds (replay protection)."""
+
+    t = 0.0
+
+
+@pytest.fixture(autouse=True)
+def _totp_uhr(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    from luibui_api import security
+
+    Uhr.t = time.time()
+    monkeypatch.setattr(security, "_jetzt", lambda: Uhr.t)
+
+
+def totp_code(secret: str) -> str:
+    """The code of the next 30-second step, and the server's clock moves there too."""
+    import pyotp
+
+    Uhr.t += 30
+    return pyotp.TOTP(secret).at(Uhr.t)  # type: ignore[no-any-return]
+
+
 class Api:
     """Creates independent browser-like clients, one per user."""
 

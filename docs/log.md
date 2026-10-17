@@ -2857,3 +2857,24 @@ Sitzungen bestehen, die nur mit dem Passwort geöffnet wurden.
 
 **Tests:** Token nach Reset 401, älterer Reset-Link 400; Passwortänderung ohne/mit Widerruf;
 zweite Sitzung nach 2FA-Aktivierung 401.
+
+## 2026-10-17 – SEC-6: TOTP-Codes nur einmal, wachsende Wartezeit, Warnmail
+
+**Anlass:** Befund 5 (TOTP). Im Code bestätigt: `verify_totp` (`security.py`) nahm jeden Code im
+Fenster ±30 s beliebig oft an; falsche Codes zählten nur im allgemeinen Login-Limiter.
+
+**Neu (Migration `0016_totp_schutz`, `luibui_api/zweifaktor.py`):**
+- `users.totp_letzter_schritt`: ein Code gilt einmal und nie nach einem neueren
+  (`security.totp_schritt`, Vergleich in konstanter Zeit). Die Zeile ist beim Prüfen gesperrt
+  (`FOR UPDATE`), zwei gleichzeitige Anfragen können denselben Code nicht beide nutzen. Der
+  Einrichtungscode zählt als benutzt.
+- `users.totp_fehlversuche`/`totp_gesperrt_bis`: ab dem fünften falschen Code in Folge verdoppelt
+  sich die Wartezeit (30 s, 1 min, 2 min … höchstens 1 h); währenddessen wird kein Code geprüft
+  (429 `zu_viele_versuche`). Der richtige Code danach setzt alles zurück.
+- Beim 5. und 20. falschen Code eine Mail an die Kontoadresse: das Passwort war richtig, jemand
+  kennt es; Hinweis auf Passwortänderung mit Token-Widerruf. Audit-Eintrag `konto.totp_falsch`.
+- Gilt für Anmeldung, Konto-Nachweis (Export, Löschen, Passwort, Adresse) und das Abschalten.
+
+**Tests:** Code doppelt, älterer nach neuerem, Sperre nach fünf Fehlern samt Mail, Ende der
+Wartezeit. Die API-Tests haben eine eigene TOTP-Uhr (`conftest.totp_code`), damit sie nicht 30 s
+auf den nächsten Code warten.

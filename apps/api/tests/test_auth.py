@@ -1,13 +1,12 @@
 """S2-6: registration, login, sessions, TOTP, API tokens and the owner check."""
 
-import pyotp
 import pytest
 from sqlalchemy import create_engine, text
 
 from luibui_api.auth import COOKIE
 from luibui_api.routes.auth import REGISTRIERT
 
-from .conftest import Api
+from .conftest import Api, totp_code
 
 pytestmark = pytest.mark.db
 
@@ -246,7 +245,7 @@ def test_unknown_id_is_404_too(api: Api) -> None:
 def enable_totp(c) -> str:  # type: ignore[no-untyped-def]
     setup = c.post("/api/v1/auth/totp/einrichten").json()
     assert setup["uri"].startswith("otpauth://totp/luibui:")
-    code = pyotp.TOTP(setup["secret"]).now()
+    code = totp_code(setup["secret"])
     assert c.post("/api/v1/auth/totp/bestaetigen", json={"code": code}).json()["totp_aktiv"]
     return setup["secret"]  # type: ignore[no-any-return]
 
@@ -257,7 +256,7 @@ def test_totp_login(api: Api) -> None:
     assert r.status_code == 401 and r.json()["detail"]["code"] == "totp_erforderlich"
     _, r = login(api, "anna@example.org", totp="000000")
     assert r.status_code == 401
-    c, r = login(api, "anna@example.org", totp=pyotp.TOTP(secret).now())
+    c, r = login(api, "anna@example.org", totp=totp_code(secret))
     assert r.status_code == 200
     assert c.get("/api/v1/auth/ich").json()["totp_aktiv"]
 
@@ -282,7 +281,7 @@ def test_totp_secret_is_encrypted(api: Api, _migrated: str) -> None:
 def test_totp_disable_needs_password_and_code(api: Api) -> None:
     c = api.user("anna@example.org")
     secret = enable_totp(c)
-    code = pyotp.TOTP(secret).now()
+    code = totp_code(secret)
     bad = c.post("/api/v1/auth/totp/deaktivieren", json={"passwort": "falsch", "code": code})
     assert bad.status_code == 400
     ok = c.post("/api/v1/auth/totp/deaktivieren", json={"passwort": PW, "code": code})
@@ -353,3 +352,63 @@ def test_local_http_cookie_has_no_host_prefix(api: Api, monkeypatch: pytest.Monk
     cookie = r.headers["set-cookie"]
     assert cookie.startswith("luibui_session=") and "Secure" not in cookie
     assert c.get("/api/v1/auth/ich").status_code == 200
+
+
+# --- SEC-6: each code once, growing waits, a warning mail ---------------------------------------
+
+
+def test_a_totp_code_works_only_once(api: Api) -> None:
+    secret = enable_totp(api.user("anna@example.org"))
+    code = totp_code(secret)
+    assert login(api, "anna@example.org", totp=code)[1].status_code == 200
+    _, wieder = login(api, "anna@example.org", totp=code)
+    assert wieder.status_code == 401 and wieder.json()["detail"]["code"] == "totp_falsch"
+
+
+def test_an_older_code_after_a_newer_one_is_refused(api: Api) -> None:
+    import pyotp
+
+    from .conftest import Uhr
+
+    secret = enable_totp(api.user("anna@example.org"))
+    Uhr.t += 300
+    aelter = pyotp.TOTP(secret).at(Uhr.t - 30)  # still in the window of ±1 step
+    neuer = pyotp.TOTP(secret).at(Uhr.t)
+    assert login(api, "anna@example.org", totp=neuer)[1].status_code == 200
+    assert login(api, "anna@example.org", totp=aelter)[1].status_code == 401
+
+
+def test_wrong_codes_bring_growing_waits_and_a_mail(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from luibui_api import zweifaktor
+
+    gewarnt: list[int] = []
+    monkeypatch.setattr(zweifaktor, "_warnung", lambda user, anzahl: gewarnt.append(anzahl))
+    secret = enable_totp(api.user("anna@example.org"))
+    for _ in range(zweifaktor.FREI):
+        assert login(api, "anna@example.org", totp="000000")[1].status_code == 401
+    assert gewarnt == [5]
+    _, gesperrt = login(api, "anna@example.org", totp=totp_code(secret))
+    assert gesperrt.status_code == 429  # even the right code waits
+    assert zweifaktor.wartezeit(6) == 2 * zweifaktor.wartezeit(5)  # type: ignore[operator]
+    assert zweifaktor.wartezeit(40).total_seconds() == zweifaktor.MAX_WARTEN_SEKUNDEN  # type: ignore[union-attr]
+
+
+def test_the_wait_ends_and_the_right_code_resets_the_count(
+    api: Api, monkeypatch: pytest.MonkeyPatch, _migrated: str
+) -> None:
+    from luibui_api import zweifaktor
+
+    monkeypatch.setattr(zweifaktor, "_warnung", lambda user, anzahl: None)
+    secret = enable_totp(api.user("anna@example.org"))
+    for _ in range(zweifaktor.FREI):
+        login(api, "anna@example.org", totp="000000")
+    engine = create_engine(_migrated)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE users SET totp_gesperrt_bis = now() - interval '1 second'"))
+    assert login(api, "anna@example.org", totp=totp_code(secret))[1].status_code == 200
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT totp_fehlversuche, totp_gesperrt_bis FROM users")).one()
+    engine.dispose()
+    assert tuple(row) == (0, None)

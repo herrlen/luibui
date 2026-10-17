@@ -13,7 +13,7 @@ from reportlab.graphics.barcode import qrencoder
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from luibui_api import guthaben, mail
+from luibui_api import guthaben, mail, zweifaktor
 from luibui_api.audit import audit
 from luibui_api.auth import (
     AnnahmeOffen,
@@ -35,9 +35,9 @@ from luibui_api.security import (
     new_secret,
     new_totp_secret,
     sha256_hex,
+    totp_schritt,
     totp_uri,
     verify_password,
-    verify_totp,
 )
 from luibui_api.settings import get_settings
 
@@ -416,6 +416,13 @@ def registrieren(body: Registrierung, db: DbSession) -> dict[str, str]:
     return REGISTRIERT
 
 
+ZU_VIELE_CODES = fehler(
+    status.HTTP_429_TOO_MANY_REQUESTS,
+    "zu_viele_versuche",
+    "Zu viele falsche Codes. Bitte warte einige Minuten und versuche es dann erneut.",
+)
+
+
 @router.post("/anmelden")
 def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSession) -> Ich:
     email = body.email.strip().lower()
@@ -437,14 +444,16 @@ def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSessio
             "E-Mail-Adresse oder Passwort stimmt nicht",
         )
     if user.totp_confirmed_at is not None:
-        secret = decrypt_totp_secret(user.id, user.totp_secret_enc or b"")
         if not body.totp:
             raise fehler(
                 status.HTTP_401_UNAUTHORIZED,
                 "totp_erforderlich",
                 "Bitte den Code aus der App angeben",
             )
-        if secret is None or not verify_totp(secret, body.totp):
+        ergebnis = zweifaktor.pruefen(db, user, body.totp)
+        if ergebnis is zweifaktor.Ergebnis.GESPERRT:
+            raise ZU_VIELE_CODES
+        if ergebnis is zweifaktor.Ergebnis.FALSCH:
             limiter.hit(*keys)
             raise fehler(status.HTTP_401_UNAUTHORIZED, "totp_falsch", "Code falsch")
     limiter.reset(f"email:{email}")
@@ -502,6 +511,9 @@ def totp_einrichten(caller: SessionCaller, db: DbSession) -> TotpEinrichtung:
         raise HTTPException(status.HTTP_409_CONFLICT, "Zwei-Faktor-Anmeldung ist bereits aktiv")
     secret = new_totp_secret()
     user.totp_secret_enc = encrypt_totp_secret(user.id, secret)
+    user.totp_letzter_schritt = None
+    user.totp_fehlversuche = 0
+    user.totp_gesperrt_bis = None
     db.commit()
     uri = totp_uri(secret, user.email)
     return TotpEinrichtung(secret=secret, uri=uri, qr=qr_zeilen(uri))
@@ -513,8 +525,10 @@ def totp_bestaetigen(body: TotpCode, caller: SessionCaller, db: DbSession) -> Ic
     secret = decrypt_totp_secret(user.id, user.totp_secret_enc) if user.totp_secret_enc else None
     if user.totp_confirmed_at is not None or secret is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Keine Einrichtung offen")
-    if not verify_totp(secret, body.code):
+    schritt = totp_schritt(secret, body.code)
+    if schritt is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Code falsch")
+    user.totp_letzter_schritt = schritt  # the setup code does not log in a second time
     user.totp_confirmed_at = datetime.now(UTC)
     # Sessions opened with the password alone end; this one stays (SEC-5).
     andere = delete(UserSession).where(UserSession.owner_id == user.id)
@@ -532,7 +546,12 @@ def totp_deaktivieren(body: TotpAus, caller: SessionCaller, db: DbSession) -> Ic
     secret = decrypt_totp_secret(user.id, user.totp_secret_enc) if user.totp_secret_enc else None
     if user.totp_confirmed_at is None or secret is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Zwei-Faktor-Anmeldung ist nicht aktiv")
-    if not verify_password(user.password_hash, body.passwort) or not verify_totp(secret, body.code):
+    if not verify_password(user.password_hash, body.passwort):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Passwort oder Code falsch")
+    ergebnis = zweifaktor.pruefen(db, user, body.code)
+    if ergebnis is zweifaktor.Ergebnis.GESPERRT:
+        raise ZU_VIELE_CODES
+    if ergebnis is not zweifaktor.Ergebnis.OK:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Passwort oder Code falsch")
     user.totp_secret_enc = None
     user.totp_confirmed_at = None

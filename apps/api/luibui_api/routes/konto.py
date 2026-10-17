@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from luibui_api import benachrichtigung, mail
+from luibui_api import benachrichtigung, mail, zweifaktor
 from luibui_api.audit import audit
 from luibui_api.auth import DbSession, SessionCaller, cookie_name
 from luibui_api.errors import fehler
@@ -44,6 +44,7 @@ from luibui_api.models import (
 )
 from luibui_api.routes.auth import (
     BESTAETIGUNG_STUNDEN,
+    ZU_VIELE_CODES,
     Passwort,
     bestaetigung_limiter,
     email_normalisieren,
@@ -56,12 +57,10 @@ from luibui_api.routes.auth import (
 )
 from luibui_api.security import (
     PASSWORD_MAX,
-    decrypt_totp_secret,
     hash_password,
     new_secret,
     sha256_hex,
     verify_password,
-    verify_totp,
 )
 from luibui_api.settings import get_settings
 from luibui_api.storage import blob_store, project_data_key
@@ -80,7 +79,7 @@ class Loeschen(Nachweis):
     bestaetigung: str = Field(max_length=20)
 
 
-def _pruefen(user: User, body: Nachweis) -> None:
+def _pruefen(db: DbSession, user: User, body: Nachweis) -> None:
     """Password and, if active, the two-factor code; failures count like failed logins."""
     limiter = login_limiter()
     key = f"konto:{user.id}"
@@ -92,8 +91,10 @@ def _pruefen(user: User, body: Nachweis) -> None:
         )
     ok = verify_password(user.password_hash, body.passwort)
     if ok and user.totp_confirmed_at is not None:
-        secret = decrypt_totp_secret(user.id, user.totp_secret_enc or b"")
-        ok = secret is not None and bool(body.code) and verify_totp(secret, body.code or "")
+        ergebnis = zweifaktor.pruefen(db, user, body.code)
+        if ergebnis is zweifaktor.Ergebnis.GESPERRT:
+            raise ZU_VIELE_CODES
+        ok = ergebnis is zweifaktor.Ergebnis.OK
     if not ok:
         limiter.hit(key)
         raise fehler(status.HTTP_400_BAD_REQUEST, "nachweis_falsch", "Passwort oder Code falsch")
@@ -132,7 +133,7 @@ def passwort_aendern(
     """Needs the current password (and code). Ends every other session, keeps this one; open
     reset links stop working; API tokens only on request (``tokens_widerrufen``)."""
     user = db.merge(caller.user)
-    _pruefen(user, body)
+    _pruefen(db, user, body)
     now = datetime.now(UTC)
     user.password_hash = hash_password(body.neu)
     andere = delete(UserSession).where(UserSession.owner_id == user.id)
@@ -187,7 +188,7 @@ def email_aendern(body: EmailAendern, caller: SessionCaller, db: DbSession) -> d
     only after the click (``/auth/email-bestaetigen``). The answer is the same whether or not the
     address already has an account, so nobody can probe addresses with it."""
     user = db.merge(caller.user)
-    _pruefen(user, body)
+    _pruefen(db, user, body)
     if body.neu == user.email.lower():
         raise fehler(status.HTTP_400_BAD_REQUEST, "gleiche_adresse", "Das ist schon deine Adresse")
     limiter = bestaetigung_limiter()
@@ -434,7 +435,7 @@ def _zip_strom(plan: _Plan) -> Iterator[bytes]:
 @router.post("/export")
 def export(body: Nachweis, caller: SessionCaller, db: DbSession) -> StreamingResponse:
     user = db.merge(caller.user)
-    _pruefen(user, body)
+    _pruefen(db, user, body)
     plan = _plan(db, user)
     audit(db, user.id, "konto.exportiert", "user", user.id)
     db.commit()
@@ -452,7 +453,7 @@ def export(body: Nachweis, caller: SessionCaller, db: DbSession) -> StreamingRes
 @router.post("/loeschen", status_code=status.HTTP_204_NO_CONTENT)
 def loeschen(body: Loeschen, response: Response, caller: SessionCaller, db: DbSession) -> None:
     user = db.merge(caller.user)
-    _pruefen(user, body)
+    _pruefen(db, user, body)
     if body.bestaetigung.strip() != LOESCHWORT:
         raise fehler(
             status.HTTP_400_BAD_REQUEST, "bestaetigung_fehlt", f"Bitte „{LOESCHWORT}“ eintippen"

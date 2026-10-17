@@ -99,6 +99,11 @@ class User(Base):
     totp_secret_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     """Encrypted with MASTER_KEY, bound to the user ID. Pending until ``totp_confirmed_at``."""
     totp_confirmed_at: Mapped[datetime | None]
+    totp_letzter_schritt: Mapped[int | None] = mapped_column(BigInteger)
+    """Time step (30 s) of the last accepted code; a code is valid only once (SEC-6)."""
+    totp_fehlversuche: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    totp_gesperrt_bis: Mapped[datetime | None]
+    """After repeated wrong codes no code is checked until then (doubling waits)."""
     is_admin: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     email_verified_at: Mapped[datetime | None]
     benachrichtigungen: Mapped[dict[str, Any]] = mapped_column(

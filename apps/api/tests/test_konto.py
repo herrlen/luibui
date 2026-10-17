@@ -7,13 +7,12 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-import pyotp
 import pytest
 
 from luibui_api import mail
 from luibui_api.routes.auth import reset_limiter
 
-from .conftest import Api
+from .conftest import Api, totp_code
 from .test_auth import PW, enable_totp, login
 from .test_guthaben import FakePayPal, FakeSMTP, api_bezahlt, bestaetigt, kaufen, pp  # noqa: F401
 from .test_scans import blobs, db_rows, project, upload_zip
@@ -70,7 +69,7 @@ def test_export_needs_a_session_and_the_second_factor(api: Api) -> None:
     a = api.user("anna@example.org")
     secret = enable_totp(a)
     assert a.post("/api/v1/konto/export", json={"passwort": PW}).status_code == 400
-    code = pyotp.TOTP(secret).now()
+    code = totp_code(secret)
     assert a.post("/api/v1/konto/export", json={"passwort": PW, "code": code}).status_code == 200
     token = a.post("/api/v1/tokens", json={"name": "ci"}).json()["token"]
     api_host = api.client(base_url="https://api.luibui.com")
@@ -325,11 +324,11 @@ def test_password_change_needs_the_second_factor_and_a_session(api: Api) -> None
     token = a.post("/api/v1/tokens", json={"name": "ci"}).json()["token"]
     r = api.client(base_url="https://api.luibui.com").post(
         "/api/v1/konto/passwort",
-        json={"passwort": PW, "neu": neu, "code": pyotp.TOTP(secret).now()},
+        json={"passwort": PW, "neu": neu, "code": totp_code(secret)},
         headers={"Authorization": f"Bearer {token}"},
     )
     assert r.status_code in (401, 403)
-    code = pyotp.TOTP(secret).now()
+    code = totp_code(secret)
     ok = a.post("/api/v1/konto/passwort", json={"passwort": PW, "neu": neu, "code": code})
     assert ok.status_code == 200
 
@@ -397,7 +396,7 @@ def test_email_change_checks_password_code_and_only_the_newest_link_works(
     falsch = a.post("/api/v1/konto/email", json={"passwort": PW, "neu": "kein-mail"})
     assert falsch.status_code == 422
     for neu in ("erst@example.org", "dann@example.org"):
-        code = pyotp.TOTP(secret).now()
+        code = totp_code(secret)
         body = {"passwort": PW, "code": code, "neu": neu}
         assert a.post("/api/v1/konto/email", json=body).status_code == 202
     erster, zweiter = (
@@ -409,7 +408,7 @@ def test_email_change_checks_password_code_and_only_the_newest_link_works(
     assert c.post("/api/v1/auth/email-bestaetigen", json={"token": zweiter}).status_code == 200
     same = a.post(
         "/api/v1/konto/email",
-        json={"passwort": PW, "code": pyotp.TOTP(secret).now(), "neu": "dann@example.org"},
+        json={"passwort": PW, "code": totp_code(secret), "neu": "dann@example.org"},
     )
     assert same.status_code == 400
 

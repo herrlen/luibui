@@ -5,7 +5,9 @@ on 2026-09-26 — Argon2 on every request would let a few bad requests exhaust t
 """
 
 import hashlib
+import hmac
 import secrets
+import time
 import uuid
 
 import pyotp
@@ -74,6 +76,25 @@ def totp_uri(secret: str, email: str) -> str:
     return pyotp.TOTP(secret).provisioning_uri(name=email, issuer_name="luibui")
 
 
-def verify_totp(secret: str, code: str) -> bool:
+def _jetzt() -> float:
+    """Seconds since the epoch; tests replace it with their own clock."""
+    return time.time()
+
+
+def totp_schritt(secret: str, code: str, nach: int | None = None) -> int | None:
+    """The 30-second step whose code ``code`` is (now, one before, one after), or None.
+
+    Steps up to and including ``nach`` (the last accepted one) do not count: each code works
+    once, and no older code after a newer one (SEC-6).
+    """
     code = code.strip().replace(" ", "")
-    return len(code) == 6 and code.isdigit() and pyotp.TOTP(secret).verify(code, valid_window=1)
+    if len(code) != 6 or not code.isdigit():
+        return None
+    totp = pyotp.TOTP(secret)
+    jetzt = int(_jetzt() // totp.interval)
+    for schritt in (jetzt, jetzt - 1, jetzt + 1):
+        if nach is not None and schritt <= nach:
+            continue
+        if hmac.compare_digest(totp.generate_otp(schritt), code):
+            return schritt
+    return None

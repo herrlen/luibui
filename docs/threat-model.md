@@ -159,4 +159,4 @@ umgesetzt und getestet wird.
 
 1. ~~Soll der Worker **ohne jeden Netzwerkzugang** laufen (auch für Git-Clones), und die API klont?~~ **Entschieden (Len, 2026-09-26): Die API klont** über `intake/safe_git.py`, der Worker braucht dafür kein Netz. Umgesetzt mit S1-3.
 2. Erlaubt mittwald für einzelne Container, **ausgehenden Verkehr zu sperren**? Falls nicht, sperren wir ihn im Worker selbst: Scanner-Subprozesse laufen ohne Netz, per `unshare -n`, falls der Container das erlaubt, sonst über die Offline-Optionen der Werkzeuge.
-3. Postfach **security@luibui.com** für `SECURITY.md` einrichten?
+3. ~~Postfach **security@luibui.com** für `SECURITY.md` einrichten?~~ Entschieden 2026-10-18 (Len): kein eigenes Postfach, Meldungen an hallo@luibui.com.

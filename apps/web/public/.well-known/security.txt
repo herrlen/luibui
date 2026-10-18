@@ -1,6 +1,5 @@
 # Sicherheitslücken in luibui selbst bitte vertraulich melden, nicht öffentlich.
 # Please report vulnerabilities in luibui itself confidentially, not in public.
-Contact: mailto:security@luibui.com
 Contact: mailto:hallo@luibui.com
 Expires: 2027-10-17T00:00:00.000Z
 Preferred-Languages: de, en

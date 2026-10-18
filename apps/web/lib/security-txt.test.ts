@@ -11,7 +11,7 @@ describe("/.well-known/security.txt (SEC-13)", () => {
   const felder = text.split("\n").filter((z) => z && !z.startsWith("#"));
 
   it("names a contact and has not expired", () => {
-    expect(felder).toContain("Contact: mailto:security@luibui.com");
+    expect(felder).toContain("Contact: mailto:hallo@luibui.com");
     const ablauf = felder.find((z) => z.startsWith("Expires: "))?.slice(9) ?? "";
     expect(new Date(ablauf).getTime()).toBeGreaterThan(Date.now());
     expect(new Date(ablauf).getTime() - Date.now()).toBeLessThan(400 * 86400 * 1000);

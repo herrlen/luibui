@@ -9,7 +9,7 @@ gehören nicht hierher.
 Keine öffentlichen Issues, Pull Requests oder Posts zu Sicherheitslücken. Melde sie vertraulich:
 
 - über die Funktion **„Report a vulnerability“** (GitHub Private Vulnerability Reporting) in diesem Repository, oder
-- per E-Mail an **security@luibui.com** <!-- TODO(Len): Postfach einrichten, sonst Adresse ersetzen -->
+- per E-Mail an **hallo@luibui.com**
 
 Hilfreich sind: betroffene Komponente und Version, Schritte zum Nachvollziehen, erwartetes und
 tatsächliches Verhalten sowie deine Einschätzung der Auswirkung.

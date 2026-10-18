@@ -5,7 +5,7 @@ import { KONTAKT, Rechtstext, Zeilen } from "./Rechtstext";
 export function Datenschutz() {
   const mail = <a href={`mailto:${KONTAKT}`}>{KONTAKT}</a>;
   return (
-    <Rechtstext titel="Datenschutzerklärung" stand="17. Oktober 2026">
+    <Rechtstext titel="Datenschutzerklärung" stand="18. Oktober 2026">
       <section>
         <h2>1. Verantwortlicher</h2>
         <p>
@@ -87,20 +87,41 @@ export function Datenschutz() {
         <h2>5. Konto im Entwicklerbereich</h2>
         <p>
           Mit der Registrierung entsteht ein Konto. Grundlage ist die Erfüllung des Nutzungsverhältnisses (Art. 6 Abs.
-          1 lit. b DSGVO), soweit unten nichts anderes steht. Wir verschicken nur die Mails mit dem Bestätigungslink
-          und, wenn du es anforderst (über „Passwort vergessen“ oder angemeldet unter „Konto“ mit „Passwort
-          zurücksetzen“), mit dem Link für ein neues Passwort, keine Werbung und keine Newsletter.
+          1 lit. b DSGVO), soweit unten nichts anderes steht. Wir verschicken keine Werbung und keine Newsletter, nur
+          diese Mails:
         </p>
+        <ul>
+          <li>den Bestätigungslink nach der Registrierung;</li>
+          <li>
+            den Link für ein neues Passwort, wenn du ihn anforderst (über „Passwort vergessen“ oder angemeldet unter
+            „Konto“ mit „Passwort zurücksetzen“);
+          </li>
+          <li>
+            beim Ändern der E-Mail-Adresse einen Bestätigungslink an die neue und danach einen Hinweis an die bisherige
+            Adresse;
+          </li>
+          <li>
+            Sicherheitshinweise: „Du hast schon ein Konto“, wenn jemand mit deiner Adresse ein neues Konto anlegen will,
+            und eine Warnung, wenn nach dem richtigen Passwort wiederholt falsche Codes der Zwei-Faktor-Anmeldung
+            eingegeben werden (siehe unten). Grundlage: berechtigtes Interesse am Schutz deines Kontos (Art. 6 Abs. 1
+            lit. f DSGVO);
+          </li>
+          <li>
+            Benachrichtigungen zu deinen Projekten und veröffentlichten Paketen (neue Befunde bei der Nachprüfung oder
+            nach einem Push, Entscheidungen über Einsprüche). Jede Art kannst du unter „Konto“ → „Benachrichtigungen“
+            abschalten.
+          </li>
+        </ul>
         <Zeilen
           zeilen={[
             ["E-Mail-Adresse", "Dein Kennzeichen für die Anmeldung."],
             [
               "Bestätigungslink",
-              "Nach der Registrierung schicken wir einen Link an deine E-Mail-Adresse. Gespeichert wird nur ein Prüfwert (SHA-256) des Links; er gilt 24 Stunden und nur einmal. Erneut anfordern kannst du ihn höchstens dreimal pro Stunde.",
+              "Nach der Registrierung schicken wir einen Link an deine E-Mail-Adresse. Gibt es zu der Adresse schon ein Konto, entsteht kein zweites; wir schicken stattdessen höchstens dreimal pro Stunde den Hinweis „Du hast schon ein Konto“ mit Links zum Anmelden und zum Zurücksetzen des Passworts. Die Antwort auf der Seite ist in beiden Fällen gleich. Gespeichert wird nur ein Prüfwert (SHA-256) des Links; er gilt 24 Stunden und nur einmal. Erneut anfordern kannst du ihn höchstens dreimal pro Stunde.",
             ],
             [
               "Link für ein neues Passwort",
-              "Nur auf deine Anforderung. Gespeichert wird nur ein Prüfwert (SHA-256) des Links; er gilt eine Stunde und nur einmal, höchstens drei Anforderungen pro Stunde, beide Wege zusammengezählt. Ob es zu einer Adresse ein Konto gibt, verrät die Antwort nicht.",
+              "Nur auf deine Anforderung. Gespeichert wird nur ein Prüfwert (SHA-256) des Links; er gilt eine Stunde und nur einmal, höchstens drei Anforderungen pro Stunde, beide Wege zusammengezählt. Ob es zu einer Adresse ein Konto gibt, verrät die Antwort nicht. Setzt du dein Passwort über den Link neu, enden alle Sitzungen, alle API-Tokens werden widerrufen und alle anderen offenen Links für ein neues Passwort verfallen.",
             ],
             [
               "Guthaben",
@@ -112,16 +133,20 @@ export function Datenschutz() {
             ],
             [
               "Zwei-Faktor-Anmeldung",
-              "Freiwillig. Das Geheimnis für die Einmalcodes liegt verschlüsselt in der Datenbank; der Schlüssel liegt getrennt davon in der Serverumgebung.",
+              "Freiwillig. Das Geheimnis für die Einmalcodes liegt verschlüsselt in der Datenbank; der Schlüssel liegt getrennt davon in der Serverumgebung. Damit jeder Code nur einmal gilt, speichern wir den Zeitabschnitt des zuletzt benutzten Codes. Schaltest du die Zwei-Faktor-Anmeldung ein, enden alle anderen Sitzungen.",
+            ],
+            [
+              "Falsche Codes der Zwei-Faktor-Anmeldung",
+              "Wir zählen falsche Codes in Folge und speichern die Zahl und das Ende der Wartezeit beim Konto. Ab dem fünften falschen Code wartest du vor dem nächsten Versuch, jedes Mal doppelt so lange (30 Sekunden bis höchstens eine Stunde). Beim fünften und beim zwanzigsten falschen Code schicken wir eine Warnung an deine E-Mail-Adresse, denn das Passwort war richtig. Jeder falsche Code steht mit seiner laufenden Nummer im Aktionsprotokoll. Der richtige Code setzt Zahl und Wartezeit zurück. Grundlage: berechtigtes Interesse am Schutz deines Kontos (Art. 6 Abs. 1 lit. f DSGVO).",
             ],
             [
               "Sitzungen und API-Tokens",
-              "Damit du angemeldet bleibst und Kommandozeile oder CI nutzen kannst. Gespeichert wird nur ein Prüfwert (SHA-256) des Tokens, nicht das Token selbst.",
+              "Damit du angemeldet bleibst und Kommandozeile oder CI nutzen kannst. Gespeichert wird nur ein Prüfwert (SHA-256) des Tokens, nicht das Token selbst. Änderst du dein Passwort im Konto, enden deine anderen Sitzungen; die API-Tokens widerrufen wir dabei nur, wenn du es auswählst.",
             ],
             ["Zeitpunkte", "Registrierung und letzte Anmeldung, zur Nachvollziehbarkeit des Kontos."],
             [
               "Fehlgeschlagene Anmeldungen",
-              "Nach zehn Fehlversuchen innerhalb von 15 Minuten wird für diese E-Mail-Adresse und diesen Anschluss vorübergehend gesperrt. Grundlage: berechtigtes Interesse am Schutz deines Kontos (Art. 6 Abs. 1 lit. f DSGVO). Der Zähler liegt nur im Arbeitsspeicher.",
+              "Nach zehn Fehlversuchen innerhalb von 15 Minuten wird die Anmeldung von diesem Anschluss (IP-Adresse) und für diese E-Mail-Adresse vorübergehend gesperrt. Ein Browser mit dem Gerätecookie (Abschnitt 8) hat statt der Sperre für die Adresse einen eigenen Zähler, die Sperre für den Anschluss gilt immer. Grundlage: berechtigtes Interesse am Schutz deines Kontos (Art. 6 Abs. 1 lit. f DSGVO). Die Zähler liegen nur im Arbeitsspeicher.",
             ],
           ]}
         />
@@ -165,6 +190,10 @@ export function Datenschutz() {
               "Ampeln, Note, Befunde mit Datei, Zeile und kurzem Ausschnitt sowie der Status, den du Befunden gibst. Sie bleiben erhalten, bis du das Projekt löschst.",
             ],
             [
+              "Webhooks",
+              "Nur wenn du für ein Git-Projekt einen Webhook einrichtest. Das Geheimnis zur Prüfung der Signatur liegt verschlüsselt in der Datenbank. Von einer Lieferung, die eine Prüfung startet, speichern wir nur einen Prüfwert (SHA-256) ihres Inhalts und ihre Liefer-ID, damit dieselbe Lieferung keine zweite Prüfung auslöst. Den Inhalt selbst, der zum Beispiel Namen und E-Mail-Adressen der Commit-Autoren enthalten kann, lesen wir nur, um Repository und Branch zu erkennen, und speichern ihn nicht.",
+            ],
+            [
               "Bekannte Schadsoftware",
               "Stimmt der Prüfwert einer Datei mit einer bekannten Schadsoftware überein, wird die Datei nicht gespeichert.",
             ],
@@ -189,12 +218,15 @@ export function Datenschutz() {
             ["Zahlungsbelege", "10 Jahre (§ 147 AO, § 257 HGB), auch nach Löschung des Kontos."],
             ["Bestätigungslink", "24 Stunden gültig, der Prüfwert wird mit dem Konto gelöscht."],
             ["Link für ein neues Passwort", "Eine Stunde gültig, der Prüfwert wird mit dem Konto gelöscht."],
-            ["Link zum Teilen eines Berichts", "Nur wenn du ihn erzeugst; gespeichert wird nur ein Prüfwert (SHA-256). Gilt, bis du das Teilen beendest, einen neuen Link erzeugst oder den Bericht löschst. Wer den Link hat, sieht den Bericht, aber keine Kontodaten."],
+            ["Link zum Teilen eines Berichts", "Nur wenn du ihn erzeugst; gespeichert werden nur ein Prüfwert (SHA-256) und das Ablaufdatum. Gilt 90 Tage, wenn du nichts anderes wählst (7, 30, 90 oder 365 Tage oder ohne Ende), und endet vorher, wenn du das Teilen beendest, einen neuen Link erzeugst oder den Bericht löschst. Links, die vor Einführung des Ablaufs erzeugt wurden, haben kein Ablaufdatum und gelten, bis du das Teilen beendest. Wer den Link hat, sieht den Bericht, aber keine Kontodaten."],
             ["Projekte, Dateien, Berichte", "Bis du das Projekt löschst; höchstens die letzten 10 Versionen."],
             ["Bericht einer Einzelprüfung", "Bis du ihn löschst. Die geprüften Dateien werden nicht gespeichert."],
             ["Bericht eines Schnellscans", "7 Tage."],
-            ["Sitzung", "14 Tage oder bis du dich abmeldest."],
-            ["API-Token", "Bis du es widerrufst."],
+            ["Sitzung", "14 Tage oder bis du dich abmeldest. Ein neues Passwort beendet die Sitzungen früher (Abschnitt 5)."],
+            ["API-Token", "Bis du es widerrufst oder dein Passwort über den Link neu setzt."],
+            ["Gerätecookie", "180 Tage ab der letzten erfolgreichen Anmeldung in diesem Browser (Abschnitt 8)."],
+            ["Zähler falscher Zwei-Faktor-Codes", "Bis zum nächsten richtigen Code oder bis das Konto gelöscht wird."],
+            ["Prüfwerte von Webhook-Lieferungen", "90 Tage; ältere Einträge werden beim nächsten Eingang für das Projekt gelöscht, alle spätestens mit dem Projekt."],
             ["IP-Adresse für die Missbrauchsgrenze", "Höchstens 24 Stunden, nur im Arbeitsspeicher."],
             ["Nachricht über das Kontaktformular", "Bei luibui gar nicht; im Postfach, bis die Anfrage erledigt ist."],
             [
@@ -219,11 +251,14 @@ export function Datenschutz() {
         </p>
         <p>
           <code>luibui_geraet</code> merkt sich, dass sich dieser Browser schon einmal erfolgreich bei deinem Konto angemeldet
-          hat. Es enthält die Kennung deines Kontos, eine Zufallszahl und eine Signatur, gilt 180 Tage, nur für die
-          Anmeldeseiten von app.luibui.com, ist für Skripte nicht lesbar (HttpOnly), wird nur über HTTPS übertragen (Secure)
-          und nie an fremde Seiten mitgeschickt (SameSite=Strict). Wozu: Nach vielen falschen Passwörtern sperren wir die
-          Anmeldung für eine Adresse eine Weile. Mit diesem Cookie gilt die Sperre nicht für deinen Browser, so dass Fremde
-          dich nicht absichtlich aussperren können.
+          hat. Wir setzen es nach jeder erfolgreichen Anmeldung neu. Es enthält die Kennung deines Kontos, eine Zufallszahl
+          und eine Signatur, mit der wir erkennen, dass wir es ausgestellt haben. Es gilt 180 Tage ab der letzten Anmeldung,
+          wird nur an die Anmeldeschnittstelle von app.luibui.com geschickt (<code>/api/v1/auth</code>), ist für Skripte nicht
+          lesbar (HttpOnly), wird nur über HTTPS übertragen (Secure) und nie an fremde Seiten mitgeschickt (SameSite=Strict).
+          Beim Abmelden bleibt es bestehen; du kannst es in deinem Browser löschen. Wozu: Nach vielen falschen Passwörtern
+          sperren wir die Anmeldung für eine Adresse eine Weile. Mit diesem Cookie gilt die Sperre nicht für deinen Browser,
+          er hat einen eigenen Zähler, so dass Fremde dich nicht absichtlich aussperren können. Grundlage für die
+          Verarbeitung ist unser berechtigtes Interesse am Schutz deines Kontos (Art. 6 Abs. 1 lit. f DSGVO).
         </p>
         <p>
           <code>luibui_sprache</code> merkt sich, ob du die Seiten auf Deutsch oder Englisch sehen willst. Es enthält nur „de“

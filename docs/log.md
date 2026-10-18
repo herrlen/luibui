@@ -2980,3 +2980,30 @@ Zukunft und höchstens 400 Tage entfernt (der Test schlägt nach Ablauf fehl und
 **Offen (Len):** `SECURITY.md` trägt noch „TODO(Len): Postfach einrichten“ für `security@luibui.com`.
 Gibt es das Postfach nicht, kommt die Mail nicht an; dann greift der zweite Kontakt. `Expires`
 jährlich erneuern.
+
+## 2026-10-18 – LEGAL-2: Datenschutzerklärung nach der Sicherheitsprüfung (SEC-5 … SEC-13)
+
+**Warum:** Die Sicherheitsarbeit vom 17.10. hat neue Mails, Daten und Fristen gebracht, die die
+Datenschutzerklärung nicht nannte. Len hat die Anpassung freigegeben. Jede Aussage im Code geprüft.
+
+**Geändert (`apps/web/components/recht/Datenschutz.tsx`, Stand 18. Oktober 2026):**
+- Abschnitt 5: Die Liste der Mails ist vollständig (Bestätigung, Passwort-Link, Adressänderung an neue
+  und alte Adresse, Sicherheitshinweise „Du hast schon ein Konto“ (SEC-11) und Warnung beim 5. und
+  20. falschen TOTP-Code (SEC-6), abschaltbare Benachrichtigungen aus S5-9). Neue Zeile „Falsche Codes
+  der Zwei-Faktor-Anmeldung“ (Zähler, Wartezeit, Audit, Art. 6 Abs. 1 lit. f); Zwei-Faktor: letzter
+  Zeitabschnitt, Einschalten beendet andere Sitzungen. Reset über den Link widerruft alle API-Tokens
+  (SEC-5), Passwortänderung im Konto nur auf Wunsch. Login-Sperre: IP immer, Adresse oder Gerät (SEC-7).
+- Abschnitt 6: neue Zeile „Webhooks“ (SHA-256 des Inhalts und Liefer-ID, Inhalt nicht gespeichert, SEC-9).
+- Abschnitt 7: Teilen-Link 90 Tage Standard, wählbar 7/30/90/365/ohne Ende, alte Links ohne Ende
+  (SEC-10); Sitzung und API-Token enden auch durch ein neues Passwort; neue Zeilen Gerätecookie
+  (180 Tage ab letzter Anmeldung), TOTP-Zähler, Webhook-Prüfwerte (90 Tage, Löschung beim nächsten
+  Eingang, spätestens mit dem Projekt).
+- Abschnitt 8, `luibui_geraet`: bei jeder Anmeldung neu gesetzt, `Path=/api/v1/auth` (nicht
+  „Anmeldeseiten“), bleibt beim Abmelden, Grundlage Art. 6 Abs. 1 lit. f neben § 25 Abs. 2 Nr. 2 TDDDG.
+
+**Nicht geändert:** Eine englische Fassung gibt es nicht; die Rechtstexte sind nach I18N-1 nur
+deutsch (`Rechtstext.tsx`: Hinweis „available in German only“). Ein Sicherheitskontakt steht nicht
+in der Erklärung; ihr Kontakt ist schon `hallo@luibui.com` wie in `security.txt` (SEC-13).
+
+**Offen (Len):** Text nicht anwaltlich geprüft. Englische Fassung nur, wenn gewünscht (Entscheidung
+gegen I18N-1).

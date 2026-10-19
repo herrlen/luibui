@@ -3007,3 +3007,60 @@ in der Erklärung; ihr Kontakt ist schon `hallo@luibui.com` wie in `security.txt
 
 **Offen (Len):** Text nicht anwaltlich geprüft. Englische Fassung nur, wenn gewünscht (Entscheidung
 gegen I18N-1).
+
+## 2026-10-19 – ANA-1, ANA-2, LEGAL-3, SEO-1: Reichweitenmessung mit eigenem Matomo, Indexierung
+
+**Warum:** Len hat den Plan freigegeben: cookieloses Matomo (`analytics.klatxt.de`, Site 7) über
+einen eigenen Proxy wie bei inhouseticket, wanalyse und wytboard, ohne Banner, mit Widerspruch;
+dazu Indexierungsregeln zum Livegang. Entscheidungen und Ereignistabelle in
+`docs/adr/ADR-004-reichweitenmessung-und-indexierung.md`. Zweig `feat/analytics-seo`, nicht
+gepusht, nicht ausgerollt.
+
+**Messung (ANA-1):** `/stat` (Route-Handler, beide Hosts) nimmt nur eine Allowlist, baut Adresse
+und Titel serverseitig neu, lässt nur feste Ereignisse durch, kürzt die IP (IPv4 /16, IPv6 /48),
+setzt Site und Token selbst, verwirft bei Widerspruch, DNT und GPC, 16 KB, 120 Aufrufe je IP und
+Minute. `/stat.js` ist Matomo 5.14.1, byte-gleich (SHA-256 in `docs/infra-kapazitaet.md`). Tracker
+im Root-Layout mit Nonce, `disableCookies`, ohne Gerätemerkmale, Ladezeiten, Link-Tracking und
+Heartbeat. Normalisierung über eine feste Routenliste (`lib/analytics-url.ts`), unbekannte
+Adressen → `/:unbekannt`. Ereignisse: CTA, Scan Started/Completed/Failed (einmal je Prüfung, nur
+im Arbeitsspeicher gemerkt), Report Shared/Exported, Signup completed, Login. Aus, solange
+`MATOMO_URL`, `MATOMO_SITE_ID`, `MATOMO_TOKEN` nicht alle gesetzt sind; `infra/mittwald-stack.yml`
+(web), `infra/docker-compose.yml`, `scripts/release.sh` (übernimmt die Werte aus dem Stack oder
+`~/.config/luibui/matomo.env`, druckt sie nie).
+
+**Entscheidung Register-Pfad:** `/pakete/<ns>/<name>` geht immer als `/pakete/:ns/:name` an
+Matomo. Dort erscheinen zwar nur veröffentlichte Pakete, aber die Adresse ist, was der Besucher
+tippt, und eine unbekannte landet mit derselben Adresse auf der 404-Seite (ADR-004).
+
+**Datenschutz (LEGAL-3):** Abschnitte 3, 3a (neu, mit Schalter), 7, 8 (Übersicht, neues Cookie
+`luibui_widerspruch`, warum weiter kein Banner), 9, 13; Stand 19. Oktober 2026; im Code als
+„ENTWURF – anwaltlich prüfen“ markiert. Schalter: Formular an `POST /widerspruch`, ohne
+JavaScript, nur von eigenen Seiten.
+
+**Indexierung (SEO-1):** `X-Robots-Tag: noindex, nofollow` auf allem von app.luibui.com, auf
+`/schnellscan/*`, `/bericht/*`, `/badge/*`, `/healthz`, `/stat`, `/stat.js`, in der API selbst
+(`sicherheitsheader.py`: Next.js setzt keine Header auf Rewrites zu externen Zielen, lokal
+gemessen); Meta-Robots in `(einstieg)` und `(bereich)`. `robots.txt`: App-Host `Allow: /`,
+luibui.com ohne Sperre für Ergebnisse (nur noch `/api/`). Sitemap und kanonische Adressen auf der
+festen Herkunft `https://luibui.com`, Kanonisch jetzt auch auf Rechtstexten und Kontakt.
+`www.luibui.com` → 301 auch in der Middleware.
+
+**Browser-Tests (ANA-2):** neue Entwicklungsabhängigkeit `@playwright/test` 1.64.0 (Apache-2.0,
+wie wytboard; Chromium aus dem lokalen Cache). `pnpm test:e2e` baut die App gegen eine
+Stand-in-API (`e2e/fake-api.mjs`) und ein Stand-in-Matomo, ohne Datenbank. Bestandsaufnahme
+Cookies/Speicher/fremde Hosts (`speicher.spec.ts`), Messung samt Git-Adresse im Schnellscan, die
+nie bei `/stat` oder Matomo ankommt (`analytics.spec.ts`), Widerspruch, DNT, GPC, robots,
+Sitemap, `X-Robots-Tag`, Kanonisch, www (`seo.spec.ts`). Ergebnis lokal: 14 von 14 grün (1,1 min mit Build).
+
+**Geprüft:** web `pnpm lint` (ESLint, tsc), `pnpm test` (Vitest), `pnpm build`, `pnpm test:e2e`;
+API ruff, ruff format, mypy, pytest gegen die Test-Datenbank (Port 55432).
+
+**Offen:**
+- Len: Datenschutzerklärung anwaltlich prüfen lassen (§ 25 TDDDG, siehe ADR-004).
+- Len: In Matomo Site 7 mit beiden URLs, Rohdaten nach 12 Monaten löschen, Token-Benutzer nur
+  mit Schreibrecht auf Site 7; Token in `~/.config/luibui/matomo.env` für das erste Ausrollen.
+- Nach dem Ausrollen: Prüfliste in `docs/infra-kapazitaet.md` (robots, Sitemap, `X-Robots-Tag`,
+  `/stat` 204, Hash von `/stat.js`, www, Matomo-Echtzeit), Konsole auf CSP-Meldungen.
+- Pakettyp im Ereignis „Scan Completed“ fehlt: Er steht nicht im Bericht; aufnehmen hieße das
+  Berichtsformat ändern (eigener Task).
+- Angemeldete Seiten sind in der Bestandsaufnahme nicht abgedeckt (brauchen die echte API).

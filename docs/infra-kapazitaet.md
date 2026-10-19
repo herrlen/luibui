@@ -141,6 +141,51 @@ unlesbar. Beim ersten Ausrollen mit `openssl rand -base64 32` erzeugen, danach i
 Stack-Konfiguration übernehmen. **Zusätzlich an einem zweiten Ort sichern (Len):** Ohne ihn hilft
 auch ein Datenbank-Backup nicht.
 
+## Reichweitenmessung (Matomo, ADR-004)
+
+Der web-Container reicht `/stat` an das eigene Matomo weiter. Aus, solange nicht alle drei
+Variablen gesetzt sind (dann kein Tracker, `/stat` → 404):
+
+| Variable | Wert | Hinweis |
+|---|---|---|
+| `MATOMO_URL` | `https://analytics.klatxt.de` | nur https, ohne `/matomo.php` |
+| `MATOMO_SITE_ID` | `7` | eine Site für luibui.com und app.luibui.com |
+| `MATOMO_TOKEN` | Token eines Matomo-Benutzers mit Schreibrecht nur auf Site 7 | Secret, nie anzeigen, nie ins Repo |
+
+`scripts/release.sh` übernimmt die drei Werte wie die anderen Secrets aus dem laufenden Stack
+(`web`), außer sie stehen in der Umgebung oder in `~/.config/luibui/matomo.env` (nicht im Repo);
+gedruckt wird nur „Matomo: eingerichtet“ oder ein Hinweis. Beim ersten Mal die Datei anlegen
+(`chmod 600`), danach kommen die Werte aus dem Stack.
+
+Tracker: `apps/web/public/stat.js` = `matomo.js` aus Matomo 5.14.1, SHA-256
+`cf75a64173bf9134e5013b1d6c5e00a63c5d5239cc952e3a0a99529facd0b344` (wie inhouseticket und
+wytboard). Bei einem Matomo-Update die neue Datei aus dem offiziellen Release übernehmen und den
+Hash hier, im ADR und in `e2e/analytics.spec.ts` ändern.
+
+**In Matomo (Len):** Site 7 mit den URLs `https://luibui.com` und `https://app.luibui.com`;
+„Alte Rohdaten löschen“ nach 12 Monaten (Zusage in der Datenschutzerklärung, Abschnitt 3a/7);
+IP-Anonymisierung darf an bleiben (der Proxy kürzt ohnehin vorher); Token-Benutzer ohne
+Superuser-Recht.
+
+**Nach dem Ausrollen prüfen:**
+
+```sh
+curl -s https://luibui.com/robots.txt            # Allow: /, Disallow: /api/, Sitemap-Zeile
+curl -s https://app.luibui.com/robots.txt        # User-agent: * / Allow: /
+curl -s https://luibui.com/sitemap.xml | head    # https://luibui.com/…, auch /pakete/…
+curl -sI https://app.luibui.com/anmelden | grep -i x-robots-tag      # noindex, nofollow
+curl -sI https://luibui.com/schnellscan/x | grep -i x-robots-tag     # noindex, nofollow
+curl -sI https://api.luibui.com/health | grep -i x-robots-tag        # noindex, nofollow
+curl -sI https://luibui.com/doku | grep -ci x-robots-tag             # 0
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://luibui.com/stat   # 204 (404 = Matomo aus)
+curl -s https://luibui.com/stat.js | shasum -a 256                   # Hash wie oben
+curl -sI https://www.luibui.com/doku | grep -i -E '^HTTP|^location'  # 301 → https://luibui.com/doku
+dig +short TXT luibui.com                                            # Domain-Nachweis (Search Console)
+```
+
+Danach in Matomo unter „Besucher → Echtzeit“ einen eigenen Aufruf ansehen: Adresse normalisiert
+(`/schnellscan/:id`), Titel allgemein, kein Repository und keine Kennung.
+
 ## S1-12 Kapazitätsmessung (2026-09-27)
 
 Gemessen im Produktions-Worker (`c-w7jjv1`, Stand `16e47c6`) wie ein echter Job: sichere Annahme,

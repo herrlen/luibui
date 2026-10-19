@@ -87,7 +87,11 @@ Jeder Upload ist potenziell feindlich. Die Prüfstelle darf nie selbst zum Angri
 
 ## Datenschutz und Hosting
 - Hosting nur mittwald (Projekt `p-yw5cv5`, Server `s-r0ud3w`, geteilt mit anderen Projekten – deren Container, Volumes und Domains nie anfassen).
-- Keine US-Dienste: kein VirusTotal, keine Google Fonts, kein Analytics, keine externen CDNs. Fonts lokal ausliefern.
+- Keine US-Dienste: kein VirusTotal, keine Google Fonts, keine fremden Analytics-Dienste, keine externen CDNs. Fonts lokal ausliefern.
+- Reichweitenmessung nur cookielos mit dem eigenen Matomo über den Proxy `/stat` (ADR-004, Len 19.10.2026):
+  normalisierte Adressen, allgemeine Titel, feste Ereignisse, gekürzte IP, Widerspruch per Schalter, DNT und GPC.
+  Scan-Ziele (Repository-Adressen, Dateinamen, Paketnamen) und Inhalte erreichen Matomo nie. Alles andere
+  (Cookies oder Browser-Speicher, die nicht technisch notwendig sind, fremde Tracker, Pixel) nur mit Einwilligung.
 - LLM nur über `LLM_BASE_URL` (mittwald AI Hosting, OpenAI-kompatibel).
 - Scratch nach jedem Scan löschen. Projekt-Dateien verschlüsselt bis der Entwickler sie löscht (500 MB pro Konto,
   letzte 10 Versionen pro Projekt), außer bei Option „nach Prüfung löschen“. Schnellscan: nichts speichern,

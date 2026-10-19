@@ -94,8 +94,9 @@ Diese Liste ist **kein vergessenes Backlog**. Assistenten ergänzen sie nicht un
   Bewertung steht ausschließlich in `packages/engine/luibui_scan/scoring.py`.
 - ❌ **Keine erfundenen Befunde, Zahlen oder Beispiele in Produktionscode.** Testpakete leben in `corpus/`
   und nur entschärft (CLAUDE.md Regel 8).
-- ❌ **Keine US-Dienste** für Nutzerdaten: kein VirusTotal, keine Google Fonts, kein Analytics, keine
-  externen CDNs. Ausnahme mit Freigabe: der Download öffentlicher Datenbanken (OSV, freigegeben 27.09.2026).
+- ❌ **Keine US-Dienste** für Nutzerdaten: kein VirusTotal, keine Google Fonts, keine fremden Analytics-Dienste,
+  keine externen CDNs. Ausnahme mit Freigabe: der Download öffentlicher Datenbanken (OSV, freigegeben 27.09.2026).
+  Reichweitenmessung nur mit dem eigenen, cookielosen Matomo (ADR-004, freigegeben 19.10.2026).
 
 Weiß luibui etwas nicht, steht das im Bericht (`nicht_geprueft`, `hinweise`). Kein stilles Weglassen.
 
@@ -192,7 +193,9 @@ spiegelt es, ein Test hält beide gleich.
   Ort, nie die Nachricht (sie kann Paketinhalt enthalten). Das Audit-Log speichert nur Metadaten.
 - Jeder Drittdienst steht in `docs/drittdienste.md` (Anbieter, Zweck, Daten, Standort, AV-Vertrag).
   **Kein Eintrag → keine Einbindung.**
-- Keine Session-Recorder, kein Tracking.
+- Keine Session-Recorder, kein Werbe-Tracking, keine fremden Tracker. Einzige Messung: das eigene Matomo
+  ohne Cookies (ADR-004); neue Seiten und Ereignisse nur über die feste Liste in `apps/web/lib/analytics-url.ts`,
+  neue Einträge im Browser nur mit Zeile in der Datenschutzerklärung (Abschnitt 8) und in `e2e/speicher.spec.ts`.
 
 > Operative Checkliste, keine Rechtsberatung.
 

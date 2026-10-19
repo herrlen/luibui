@@ -24,6 +24,9 @@ node_modules/
 .next/
 .turbo/
 *.tsbuildinfo
+# Playwright (apps/web/e2e)
+test-results/
+playwright-report/
 
 # OS / editor
 .DS_Store

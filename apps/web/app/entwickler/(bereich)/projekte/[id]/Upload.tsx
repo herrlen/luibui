@@ -7,6 +7,7 @@ import { Ablage, type Eintrag, istArchiv } from "@/components/app/Ablage";
 import { zahlungNoetig } from "@/components/app/Aufladen";
 import { Knopf, Meldung } from "@/components/app/Formular";
 import { BestaetigungSenden } from "@/components/app/KontoKnoepfe";
+import { scanGestartet } from "@/lib/analytics";
 import { senden } from "@/lib/client-api";
 import { useSprache } from "@/lib/i18n/Kontext";
 import { zweisprachig } from "@/lib/i18n/sprache";
@@ -112,6 +113,7 @@ export function Upload({ projektId, quelle, gitUrl }: { projektId: string; quell
     if (zahlungNoetig(r)) return;
     if (!r.ok) setUnbestaetigt(r.fehler.code === "email_unbestaetigt");
     if (!r.ok) return setFehler(r.fehler.pfad ? `${r.fehler.text} (${r.fehler.pfad})` : r.fehler.text);
+    scanGestartet(r.data.id, art === "git" ? "git" : "projekt-upload");
     router.push(`/pruefungen/${r.data.id}`);
   }
 

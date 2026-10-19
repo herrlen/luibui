@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { trackEvent } from "@/lib/analytics";
 import { senden } from "@/lib/client-api";
 import { useSprache } from "@/lib/i18n/Kontext";
 import { zweisprachig } from "@/lib/i18n/sprache";
@@ -26,8 +27,10 @@ export function Bestaetigen({ token }: { token: string }) {
   useEffect(() => {
     void (async () => {
       const r = await senden<{ bestaetigt: boolean }>("/auth/bestaetigen", "POST", { token });
-      if (r.ok) setStand("ok");
-      else {
+      if (r.ok) {
+        trackEvent("Account", "Signup completed");
+        setStand("ok");
+      } else {
         setStand("fehler");
         setText(r.fehler.text);
       }

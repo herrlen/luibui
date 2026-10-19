@@ -120,6 +120,11 @@ services:
     build:
       context: ../apps/web
     image: ${IMAGE_PREFIX:-luibui}/web:${IMAGE_TAG:-local}
+    environment:
+      # Reach measurement (ADR-004), off unless all three are set
+      MATOMO_URL: ${MATOMO_URL:-}
+      MATOMO_SITE_ID: ${MATOMO_SITE_ID:-}
+      MATOMO_TOKEN: ${MATOMO_TOKEN:-}
     tmpfs: [/tmp, /app/.next/cache]
     networks: [frontend]
     ports: ["127.0.0.1:3000:3000"]

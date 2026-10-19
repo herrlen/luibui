@@ -63,6 +63,7 @@ export function Beispielbericht({ registrieren, sprache = "de" }: { registrieren
         </a>
         <a
           href={registrieren}
+          data-cta="beispielbericht"
           className="inline-flex h-12 items-center rounded-[10px] bg-ink px-[22px] text-[15px] font-semibold text-grund hover:bg-petrol-dunkel"
         >
           {t.intensiv}

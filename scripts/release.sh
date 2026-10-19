@@ -11,8 +11,8 @@
 # api and web report the new version; the gap is measured and printed.
 # Secrets are read
 # from the running mittwald stack and handed to `mw` in a mode-600 temp file that is deleted
-# afterwards; nothing is printed. ANNAHME_OFFEN and SMTP_PASSWORD keep their deployed values
-# unless set in the environment (ANNAHME_OFFEN=true scripts/release.sh).
+# afterwards; nothing is printed. ANNAHME_OFFEN, SMTP_PASSWORD and MATOMO_* keep their deployed
+# values unless set in the environment (ANNAHME_OFFEN=true scripts/release.sh).
 #
 # Needs: Docker Desktop (context desktop-linux), gh (token with write:packages), mw, jq, uv,
 # pnpm. Optional for the full test set: LUIBUI_GITLEAKS, LUIBUI_OSV_SCANNER, LUIBUI_OSV_DB.
@@ -148,6 +148,17 @@ if [[ -f "$OPS_DATEI" ]]; then
 fi
 BACKUP_KEY="${BACKUP_AGE_RECIPIENT:-$(env_of ops BACKUP_AGE_RECIPIENT)}"
 ALARM="${ALARM_AN:-$(env_of ops ALARM_AN)}"
+# Reach measurement (ADR-004): ~/.config/luibui/matomo.env (MATOMO_URL, MATOMO_SITE_ID,
+# MATOMO_TOKEN) wins over the deployed values of the web container. Never printed.
+MATOMO_DATEI="${HOME}/.config/luibui/matomo.env"
+if [[ -f "$MATOMO_DATEI" ]]; then
+  # shellcheck disable=SC1090
+  set -a; source "$MATOMO_DATEI"; set +a
+fi
+MT_URL="${MATOMO_URL:-$(env_of web MATOMO_URL)}"
+MT_SITE="${MATOMO_SITE_ID:-$(env_of web MATOMO_SITE_ID)}"
+MT_TOKEN="${MATOMO_TOKEN:-$(env_of web MATOMO_TOKEN)}"
+[[ -n "$MT_URL" && -n "$MT_SITE" && -n "$MT_TOKEN" ]] && echo "Matomo: eingerichtet" || echo "Hinweis: Matomo nicht vollständig eingerichtet, die Reichweitenmessung ist aus"
 [[ -n "$BACKUP_KEY" ]] && echo "Backup: eingerichtet" || echo "Hinweis: BACKUP_AGE_RECIPIENT fehlt, es laufen keine Backups (docs/restore.md)"
 [[ -n "$ALARM" ]] || echo "Hinweis: ALARM_AN fehlt, Alarme stehen nur im Log des ops-Containers"
 [[ -n "$PP_ID" && -n "$PP_SECRET" ]] && echo "PayPal: eingerichtet (${PP_MODUS:-live})" || echo "Hinweis: PayPal nicht eingerichtet, Guthaben-Grenzen sind aus"
@@ -170,8 +181,11 @@ ALARM="${ALARM_AN:-$(env_of ops ALARM_AN)}"
   printf 'PAYPAL_WEBHOOK_ID=%s\n' "$PP_WEBHOOK"
   printf 'BACKUP_AGE_RECIPIENT=%s\n' "$BACKUP_KEY"
   printf 'ALARM_AN=%s\n' "$ALARM"
+  printf 'MATOMO_URL=%s\n' "$MT_URL"
+  printf 'MATOMO_SITE_ID=%s\n' "$MT_SITE"
+  printf 'MATOMO_TOKEN=%s\n' "$MT_TOKEN"
 } >"$ENVFILE"
-unset STATE PG MK SK SMTP WPW OPW OWNER_URL W_URL O_URL PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM
+unset STATE PG MK SK SMTP WPW OPW OWNER_URL W_URL O_URL PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM MT_URL MT_SITE MT_TOKEN MATOMO_TOKEN
 echo "Annahme offen: ${ANNAHME:-false}"
 
 # Pull the new images onto the server while the old containers still serve. Each helper runs

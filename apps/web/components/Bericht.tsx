@@ -3,6 +3,7 @@ import { type Sprache, zweisprachig } from "@/lib/i18n/sprache";
 import type { ScanStatus } from "@/lib/types";
 
 import { Aktualisieren } from "./Aktualisieren";
+import { ScanVerfolgung } from "./Analytics";
 import { Teilen } from "./app/Teilen";
 import { Veroeffentlichen } from "./app/Veroeffentlichen";
 import { ReportView } from "./report/ReportView";
@@ -88,6 +89,7 @@ export function Bericht({
   return (
     <div className="flex flex-col gap-6">
       <Aktualisieren aktiv={laeuft} />
+      <ScanVerfolgung id={scan.id} status={scan.status} ampel={scan.ampeln?.gesamt ?? null} />
       {laeuft ? (
         <div className="rounded-[14px] border border-linie bg-surface p-6" aria-live="polite">
           <p className="font-semibold">
@@ -133,6 +135,7 @@ export function Bericht({
                   key={d.text}
                   href={downloadUrl(scan.id, d, downloads)}
                   download
+                  data-export={"format" in d ? d.format : "pdf"}
                   title={t.download[d.text][1]}
                   className="inline-flex h-10 items-center rounded-[10px] border border-linie-stark bg-surface px-4 text-[15px] font-medium text-ink hover:border-petrol"
                 >

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { Feld, Knopf, Meldung } from "@/components/app/Formular";
+import { trackEvent } from "@/lib/analytics";
 import { senden } from "@/lib/client-api";
 import { useSprache } from "@/lib/i18n/Kontext";
 import { zweisprachig } from "@/lib/i18n/sprache";
@@ -74,6 +75,7 @@ export function Anmelden() {
         });
         setLaeuft(false);
         if (r.ok) {
+          trackEvent("Account", "Login", "password");
           window.location.assign("/");
           return;
         }

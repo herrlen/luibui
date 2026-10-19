@@ -77,6 +77,7 @@ export default async function OeffentlichLayout({ children }: { children: ReactN
             </a>
             <a
               href={registrieren}
+              data-cta="header"
               className="inline-flex h-11 items-center rounded-[10px] bg-ink px-[18px] text-[15px] font-semibold text-grund hover:bg-petrol-dunkel"
             >
               {t.registrieren}
@@ -110,7 +111,7 @@ export default async function OeffentlichLayout({ children }: { children: ReactN
               <a href={anmelden} className="text-ink-2 hover:text-petrol">
                 {t.anmelden}
               </a>
-              <a href={registrieren} className="text-ink-2 hover:text-petrol">
+              <a href={registrieren} data-cta="footer" className="text-ink-2 hover:text-petrol">
                 {t.registrieren}
               </a>
             </div>

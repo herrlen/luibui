@@ -7,11 +7,15 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "./globals.css";
 
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { headers } from "next/headers";
+import { type ReactNode, Suspense } from "react";
 
+import { Analytics } from "@/components/Analytics";
 import { SpracheAnbieter } from "@/lib/i18n/Kontext";
 import { aktuelleSprache } from "@/lib/i18n/server";
 import { zweisprachig } from "@/lib/i18n/sprache";
+import { matomoSiteId } from "@/lib/matomo";
+import { hatWiderspruch, headerSignal } from "@/lib/widerspruch";
 
 const TEXT = zweisprachig({
   de: {
@@ -55,8 +59,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/**
+ * The tracker (ADR-004) only when Matomo is configured and the request carries no objection
+ * (cookie, Do Not Track, Global Privacy Control); the browser module checks again before every
+ * call. The nonce comes from the middleware (CSP, SEC-12).
+ */
+async function messung(): Promise<{ siteId: string; nonce?: string } | null> {
+  const siteId = matomoSiteId();
+  if (!siteId) return null;
+  const h = await headers();
+  if (hatWiderspruch(h.get("cookie")) || headerSignal(h)) return null;
+  const nonce = h.get("x-nonce");
+  return nonce ? { siteId, nonce } : { siteId };
+}
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const sprache = await aktuelleSprache();
+  const matomo = await messung();
   return (
     <html lang={sprache}>
       <body className="min-h-screen antialiased">
@@ -67,6 +86,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {TEXT[sprache].zumInhalt}
         </a>
         <SpracheAnbieter sprache={sprache}>{children}</SpracheAnbieter>
+        {matomo ? (
+          <Suspense fallback={null}>
+            <Analytics {...matomo} />
+          </Suspense>
+        ) : null}
       </body>
     </html>
   );

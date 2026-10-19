@@ -59,6 +59,7 @@ export default async function SchnellscanErgebnis({ params }: { params: Promise<
         </div>
         <a
           href={registrieren}
+          data-cta="intensivscan"
           className="inline-flex h-12 shrink-0 items-center rounded-[10px] bg-petrol px-[22px] font-semibold text-white hover:bg-petrol-dunkel"
         >
           {t.starten}

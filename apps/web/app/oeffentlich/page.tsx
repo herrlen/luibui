@@ -143,6 +143,7 @@ export default async function Startseite() {
           </p>
           <a
             href={registrieren}
+            data-cta="hero"
             className="inline-flex min-h-15 items-center self-start rounded-xl bg-petrol px-[26px] py-3 text-base font-semibold text-white hover:bg-petrol-dunkel"
           >
             {t.cta}
@@ -260,6 +261,7 @@ export default async function Startseite() {
           <div className="mt-auto flex flex-wrap gap-3">
             <a
               href={registrieren}
+              data-cta="unten"
               className="inline-flex h-12 items-center rounded-[10px] bg-grund px-[22px] text-[15px] font-semibold text-petrol hover:bg-surface focus-visible:outline-grund"
             >
               {t.registrieren}

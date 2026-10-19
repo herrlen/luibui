@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { trackEvent } from "@/lib/analytics";
 import { senden } from "@/lib/client-api";
 import { useSprache } from "@/lib/i18n/Kontext";
 import { LOCALE, zweisprachig } from "@/lib/i18n/sprache";
@@ -67,6 +68,7 @@ export function Teilen({ scanId, geteilt, bis }: { scanId: string; geteilt: bool
     });
     setLaeuft(false);
     if (!r.ok) return setFehler(r.fehler.text);
+    trackEvent("Report", "Shared");
     setGiltBis(r.data.gilt_bis);
     const oeffentlich = window.location.origin.replace("//app.", "//");
     setLink(`${oeffentlich}/bericht/${r.data.token}`);

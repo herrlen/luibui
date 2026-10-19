@@ -117,6 +117,11 @@ services:
   web:
     image: ghcr.io/herrlen/luibui/web:${IMAGE_TAG}
     description: luibui – Web (luibui.com, app.luibui.com)
+    environment:
+      # Reach measurement (ADR-004): own Matomo behind /stat. Off unless all three are set.
+      MATOMO_URL: ${MATOMO_URL:-}
+      MATOMO_SITE_ID: ${MATOMO_SITE_ID:-}
+      MATOMO_TOKEN: ${MATOMO_TOKEN:-}
     ports:
       - "3000:3000/tcp"
     restartPolicy: unless-stopped

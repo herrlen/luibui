@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { scanGestartet } from "@/lib/analytics";
 import { senden } from "@/lib/client-api";
 import { useSprache } from "@/lib/i18n/Kontext";
 import { zweisprachig } from "@/lib/i18n/sprache";
@@ -83,6 +84,8 @@ export function Schnellscan() {
         const r = await senden<{ id: string }>("/quickscans", "POST", body);
         setLaeuft(false);
         if (!r.ok) return setFehler(r.fehler.text);
+        // Only the kind of input, never the address or the file name (ADR-004)
+        scanGestartet(r.data.id, art === "git" ? "git" : "datei");
         router.push(`/schnellscan/${r.data.id}`);
       }}
     >

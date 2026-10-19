@@ -47,8 +47,9 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Files from public/ are served as they are, on both hosts.
+  // Files from public/ are served as they are, on both hosts; so are the Matomo proxy (/stat,
+  // app/stat/route.ts) and its tracker (/stat.js, ADR-004).
   matcher: [
-    "/((?!_next/|api/|healthz|\\.well-known/security\\.txt|favicon\\.(?:ico|svg)|apple-touch-icon\\.png|beispielbericht\\.pdf|robots\\.txt).*)",
+    "/((?!_next/|api/|healthz|\\.well-known/security\\.txt|favicon\\.(?:ico|svg)|apple-touch-icon\\.png|beispielbericht\\.pdf|robots\\.txt|stat$|stat\\.js$).*)",
   ],
 };

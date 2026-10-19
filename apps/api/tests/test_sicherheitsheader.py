@@ -12,10 +12,12 @@ def test_every_answer_has_the_security_headers(api: Api) -> None:
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["x-robots-tag"] == "noindex, nofollow"
     assert r.headers["content-security-policy"].startswith("default-src 'none'")
     assert "no-store" not in r.headers.get("cache-control", "")
     fehler = api.client().get("/api/v1/gibt-es-nicht")
     assert fehler.status_code == 404 and fehler.headers["x-content-type-options"] == "nosniff"
+    assert fehler.headers["x-robots-tag"] == "noindex, nofollow"
 
 
 def test_authenticated_answers_are_never_cached(api: Api) -> None:

@@ -1,5 +1,13 @@
-// robots.txt and sitemap for the two hosts. luibui.com is indexed; app.luibui.com (developer area,
-// sign-in) never is. Quick-scan results and shared reports carry their own noindex.
+// robots.txt and sitemap for the two hosts (SEO-1). luibui.com is indexed; app.luibui.com
+// (developer area, sign-in) never is. Neither robots.txt blocks those pages: a crawler that may not
+// fetch a page never sees its noindex, and a blocked address can still show up as "indexed, though
+// blocked". The noindex comes from the X-Robots-Tag header (next.config.ts, middleware.ts) and the
+// robots meta tag: on every app.luibui.com response, on the API, on quick-scan results, shared
+// reports and badges. Canonical addresses and the sitemap use the fixed origin, never the Host
+// header.
+
+/** The one public origin for canonical links and the sitemap (www and luibui.de redirect here). */
+export const BASIS_URL = "https://luibui.com";
 
 export const OEFFENTLICHE_SEITEN = [
   "/",
@@ -13,25 +21,11 @@ export const OEFFENTLICHE_SEITEN = [
   "/kontakt",
 ] as const;
 
-export function basisUrl(host: string, proto: string | null): string {
-  const h = host.toLowerCase();
-  return `${proto ?? (h.startsWith("localhost") ? "http" : "https")}://${h}`;
-}
-
-export function robotsTxt(host: string, proto: string | null): string {
+export function robotsTxt(host: string): string {
   if (host.toLowerCase().startsWith("app.")) {
-    return "User-agent: *\nDisallow: /\n";
+    return "User-agent: *\nAllow: /\n";
   }
-  return [
-    "User-agent: *",
-    "Allow: /",
-    "Disallow: /schnellscan/",
-    "Disallow: /bericht/",
-    "Disallow: /api/",
-    "",
-    `Sitemap: ${basisUrl(host, proto)}/sitemap.xml`,
-    "",
-  ].join("\n");
+  return ["User-agent: *", "Allow: /", "Disallow: /api/", "", `Sitemap: ${BASIS_URL}/sitemap.xml`, ""].join("\n");
 }
 
 export function sitemapXml(basis: string, weitere: string[] = []): string {

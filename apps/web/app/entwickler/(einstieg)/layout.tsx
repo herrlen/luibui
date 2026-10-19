@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -5,6 +6,9 @@ import { LogoMarke } from "@/components/Logo";
 import { Sprachwahl } from "@/components/Sprachwahl";
 import { aktuelleSprache } from "@/lib/i18n/server";
 import { zweisprachig } from "@/lib/i18n/sprache";
+
+// The developer area is never indexed (SEO-1); the X-Robots-Tag header says the same.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 const TEXT = zweisprachig({
   de: {

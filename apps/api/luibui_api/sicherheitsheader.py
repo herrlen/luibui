@@ -4,6 +4,8 @@ The API answers JSON, PDF, CSV, ZIP and file downloads, never pages to render. S
 - ``Content-Security-Policy: default-src 'none'; frame-ancestors 'none'``: even if a browser
   rendered a response as HTML, nothing in it could load or run;
 - ``X-Content-Type-Options: nosniff``, ``X-Frame-Options: DENY``, ``Referrer-Policy: no-referrer``;
+- ``X-Robots-Tag: noindex, nofollow`` (SEO-1): no API answer belongs in a search index, on
+  api.luibui.com nor through the web app's proxy (Next.js does not add headers to proxied answers);
 - ``Cache-Control: no-store`` on every response to a request with a session cookie or an
   ``Authorization`` header, so no proxy or browser cache keeps account data. Unauthenticated
   answers keep what the route set.
@@ -26,6 +28,7 @@ IMMER: tuple[tuple[bytes, bytes], ...] = (
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),
     (b"referrer-policy", b"no-referrer"),
+    (b"x-robots-tag", b"noindex, nofollow"),
 )
 OHNE_CSP = ("/docs", "/openapi.json")
 

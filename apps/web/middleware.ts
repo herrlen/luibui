@@ -26,23 +26,39 @@ export function csp(nonce: string): string {
   ].join("; ");
 }
 
+/** The developer area is never indexed (SEO-1); next.config.ts sets the same on paths the middleware skips. */
+const NOINDEX = "noindex, nofollow";
+
 export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-  if (BEREICHE.some((b) => pathname === b || pathname.startsWith(`${b}/`))) {
-    return new NextResponse("Nicht gefunden", { status: 404 });
-  }
+  const { pathname, search } = req.nextUrl;
   const host = (req.headers.get("host") ?? "").toLowerCase();
-  const bereich = host.startsWith("app.") ? "/entwickler" : "/oeffentlich";
+  // www.luibui.com → luibui.com (SEO-1). mittwald already redirects www at the virtual host; this
+  // only answers if such a request ever reaches the app. Fixed origin, never the Host header.
+  if (host === "www.luibui.com" || host.startsWith("www.luibui.com:")) {
+    return NextResponse.redirect(`https://luibui.com${pathname}${search}`, 301);
+  }
+  const app = host.startsWith("app.");
+  if (BEREICHE.some((b) => pathname === b || pathname.startsWith(`${b}/`))) {
+    const res = new NextResponse("Nicht gefunden", { status: 404 });
+    if (app) res.headers.set("X-Robots-Tag", NOINDEX);
+    return res;
+  }
+  const bereich = app ? "/entwickler" : "/oeffentlich";
   const url = req.nextUrl.clone();
   url.pathname = bereich + (pathname === "/" ? "" : pathname);
-  if (process.env.NODE_ENV !== "production") return NextResponse.rewrite(url);
-  const nonce = btoa(crypto.randomUUID());
-  const richtlinie = csp(nonce);
-  const headers = new Headers(req.headers);
-  headers.set("x-nonce", nonce);
-  headers.set("content-security-policy", richtlinie);
-  const res = NextResponse.rewrite(url, { request: { headers } });
-  res.headers.set("Content-Security-Policy", richtlinie);
+  let res: NextResponse;
+  if (process.env.NODE_ENV !== "production") {
+    res = NextResponse.rewrite(url);
+  } else {
+    const nonce = btoa(crypto.randomUUID());
+    const richtlinie = csp(nonce);
+    const headers = new Headers(req.headers);
+    headers.set("x-nonce", nonce);
+    headers.set("content-security-policy", richtlinie);
+    res = NextResponse.rewrite(url, { request: { headers } });
+    res.headers.set("Content-Security-Policy", richtlinie);
+  }
+  if (app) res.headers.set("X-Robots-Tag", NOINDEX);
   return res;
 }
 

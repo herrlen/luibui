@@ -5,19 +5,22 @@ import { describe, expect, it } from "vitest";
 
 import { OEFFENTLICHE_SEITEN, robotsTxt, sitemapXml } from "./seo";
 
-describe("robots.txt", () => {
-  it("keeps the developer area out of search engines", () => {
-    expect(robotsTxt("app.luibui.com", "https")).toBe("User-agent: *\nDisallow: /\n");
-    expect(robotsTxt("APP.localhost:3000", null)).toContain("Disallow: /\n");
+describe("robots.txt (SEO-1)", () => {
+  it("lets crawlers into the developer area, so they see its noindex", () => {
+    expect(robotsTxt("app.luibui.com")).toBe("User-agent: *\nAllow: /\n");
+    expect(robotsTxt("APP.localhost:3000")).not.toContain("Disallow");
   });
 
-  it("allows the public site, hides results and points to the sitemap", () => {
-    const text = robotsTxt("luibui.com", "https");
+  it("allows the public site, results carry noindex instead of a block, sitemap on the fixed origin", () => {
+    const text = robotsTxt("luibui.com");
     expect(text).toContain("Allow: /\n");
-    expect(text).toContain("Disallow: /schnellscan/");
-    expect(text).toContain("Disallow: /bericht/");
+    expect(text).not.toContain("/schnellscan/");
+    expect(text).not.toContain("/bericht/");
+    expect(text).toContain("Disallow: /api/");
     expect(text).toContain("Sitemap: https://luibui.com/sitemap.xml");
-    expect(robotsTxt("localhost:3000", null)).toContain("Sitemap: http://localhost:3000/sitemap.xml");
+    // never from the Host header
+    expect(robotsTxt("localhost:3000")).toContain("Sitemap: https://luibui.com/sitemap.xml");
+    expect(robotsTxt("evil.example")).toContain("Sitemap: https://luibui.com/sitemap.xml");
   });
 });
 

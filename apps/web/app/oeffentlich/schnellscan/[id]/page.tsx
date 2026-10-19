@@ -27,7 +27,7 @@ const TEXT = zweisprachig({
 });
 
 export async function generateMetadata() {
-  return { title: `${TEXT[await aktuelleSprache()].titel} – luibui`, robots: { index: false } };
+  return { title: `${TEXT[await aktuelleSprache()].titel} – luibui`, robots: { index: false, follow: false } };
 }
 export const dynamic = "force-dynamic";
 

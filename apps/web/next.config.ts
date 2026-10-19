@@ -23,7 +23,17 @@ const config: NextConfig = {
     middlewareClientMaxBodySize: "61mb",
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // SEO-1: nothing on app.luibui.com is indexed, nor quick-scan results, shared reports and
+    // badges on luibui.com (robots.txt lets crawlers in, so they see this). Answers proxied to the
+    // API (rewrites below) get no headers from here; the API sets X-Robots-Tag itself.
+    const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/:path*", has: [{ type: "host", value: "app\\..*" }], headers: noindex },
+      ...["/api/:path*", "/schnellscan/:path*", "/bericht/:path*", "/badge/:path*", "/healthz", "/stat", "/stat.js"].map(
+        (source) => ({ source, headers: noindex }),
+      ),
+    ];
   },
   async rewrites() {
     return {

@@ -1,11 +1,18 @@
 import { KONTAKT, Rechtstext, Zeilen } from "./Rechtstext";
+import { WiderspruchSchalter } from "./WiderspruchSchalter";
 
-// Every statement here must match the code (apps/api, apps/worker). When the processing changes,
-// this text changes in the same commit.
+// Every statement here must match the code (apps/api, apps/worker, apps/web). When the processing
+// changes, this text changes in the same commit.
+//
+// ENTWURF – anwaltlich prüfen (Abschnitte 3, 3a, 7, 8 und 9 seit 19.10.2026, Reichweitenmessung,
+// ADR-004). Offen für die Prüfung: ob § 25 Abs. 1 TDDDG greift, weil das Matomo-Skript im Browser
+// läuft und Adresse, Referrer und lokale Uhrzeit liest, obwohl es nichts speichert und keine
+// Gerätemerkmale ausliest. Sieht die Prüfung das so, braucht die Messung eine Einwilligung (dann
+// Banner oder Messung aus: MATOMO_* leer lassen).
 export function Datenschutz() {
   const mail = <a href={`mailto:${KONTAKT}`}>{KONTAKT}</a>;
   return (
-    <Rechtstext titel="Datenschutzerklärung" stand="18. Oktober 2026">
+    <Rechtstext titel="Datenschutzerklärung" stand="19. Oktober 2026">
       <section>
         <h2>1. Verantwortlicher</h2>
         <p>
@@ -43,9 +50,62 @@ export function Datenschutz() {
           Abs. 1 lit. f DSGVO). luibui selbst schreibt keine Zugriffsprotokolle.
         </p>
         <p>
-          Es gibt keine Reichweitenmessung, keine Werbung und kein Tracking. Schriften und alle anderen Bestandteile
-          liefern wir selbst aus; dein Browser lädt nichts von fremden Servern.
+          Es gibt keine Werbung, keine Profile, keine Werbe-Tracker und keine eingebetteten fremden Dienste. Schriften und
+          alle anderen Bestandteile liefern wir selbst aus; dein Browser lädt nichts von fremden Servern. Wie oft welche
+          Seiten aufgerufen werden, messen wir ohne Cookies mit unserem eigenen Matomo (Abschnitt 3a).
         </p>
+      </section>
+
+      {/* ENTWURF – anwaltlich prüfen (siehe Kommentar oben) */}
+      <section id="reichweitenmessung" aria-labelledby="reichweitenmessung-titel">
+        <h2 id="reichweitenmessung-titel">3a. Reichweitenmessung mit Matomo, ohne Cookies</h2>
+        <p>
+          Um zu verstehen, wie luibui genutzt wird – welche Seiten aufgerufen werden, wie viele Besucher einen
+          Schnellscan starten oder sich registrieren –, messen wir die Reichweite mit Matomo. Matomo betreiben wir selbst
+          unter analytics.klatxt.de auf einem Server der Mittwald CM Service GmbH &amp; Co. KG in Deutschland (Abschnitt
+          9). Kein anderer Dienst ist beteiligt, nichts davon geht an Dritte.
+        </p>
+        <Zeilen
+          zeilen={[
+            [
+              "Wie gemessen wird",
+              "Dein Browser lädt das Matomo-Skript von luibui.com beziehungsweise app.luibui.com (/stat.js) und schickt die Messung an unseren eigenen Server (/stat). Erst dieser reicht sie an Matomo weiter; dein Browser hat keine Verbindung zum Matomo-Server.",
+            ],
+            [
+              "Ohne Cookies und Gerätemerkmale",
+              "Die Messung setzt keine Cookies und legt nichts im Speicher deines Browsers ab. Sie liest keine Gerätemerkmale aus (keine Bildschirmauflösung, keine Plugins, keine Client Hints) und misst keine Ladezeiten. Klicks auf Links werden nicht allgemein verfolgt, nur die Ereignisse unten; die Verweildauer wird nicht laufend gemessen.",
+            ],
+            [
+              "Welche Daten",
+              "Die Adresse der Seite in vereinfachter Form ohne Kennungen: Nummern von Prüfungen, Berichten, Projekten und Belegen, Links zum Teilen, Dateinamen sowie Namespace und Name von Paketen ersetzen wir durch Platzhalter (zum Beispiel /schnellscan/:id), und Parameter in der Adresse entfallen; nur auf den öffentlichen Seiten von luibui.com bleiben Kampagnenangaben (utm_…). Dazu ein allgemeiner Seitentitel (zum Beispiel „Prüfbericht“), die vorige Seite in derselben Form oder von fremden Seiten nur deren Domain, die Uhrzeit in deinem Browser, die Kennung deines Browsers (User-Agent) und deine bevorzugte Sprache. Was du prüfen lässt – Adressen von Repositorys, Dateinamen, Paketnamen, Inhalte und Befunde – erreicht Matomo nie.",
+            ],
+            [
+              "Ereignisse",
+              "Einzelne Aktionen ohne Angaben zu dir: Klick auf „Kostenlos registrieren“ (mit der Stelle auf der Seite), Start einer Prüfung (nur die Art: Repository, Datei, Projekt-Upload oder Einzeldatei), Ende einer Prüfung (nur die Gesamtampel) oder ihr Fehlschlag, Teilen und Herunterladen eines Berichts (nur das Format), abgeschlossene Registrierung und Anmeldung mit Passwort. Unser Server lässt nur diese festgelegten Ereignisse durch.",
+            ],
+            [
+              "IP-Adresse",
+              "Wir kürzen sie auf unserem Server, bevor sie an Matomo geht: bei IPv4 auf die ersten beiden Blöcke (aus 203.0.113.42 wird 203.0.0.0), bei IPv6 auf die ersten 48 Bit. Damit lässt sich höchstens noch das Land bestimmen, nicht die Person. Gegen massenhafte Aufrufe zählen wir die volle Adresse nur im Arbeitsspeicher (höchstens 120 Aufrufe je Minute) und verwerfen sie nach spätestens zwei Minuten.",
+            ],
+            [
+              "Besuche",
+              "Ohne Cookies fasst Matomo die Seitenaufrufe eines Besuchs über einen Prüfwert aus gekürzter IP-Adresse, Browser-Kennung und Sprache zusammen, der jeden Tag neu gebildet wird. Über Tage oder Geräte hinweg erkennt Matomo dich nicht wieder. luibui.com und app.luibui.com zählen als eine Website, damit der Weg von der Startseite zur Registrierung ein Besuch bleibt.",
+            ],
+            [
+              "Grundlage",
+              "Unser berechtigtes Interesse, zu verstehen, wie luibui genutzt wird, und das Angebot danach zu verbessern (Art. 6 Abs. 1 lit. f DSGVO). Weil die Messung nichts auf deinem Gerät speichert, keine Gerätemerkmale ausliest und keine Angaben zu dir enthält, fragen wir keine Einwilligung ab; du kannst jederzeit widersprechen.",
+            ],
+            [
+              "Speicherdauer",
+              "Die einzelnen Aufrufe löscht Matomo nach 12 Monaten automatisch. Danach bleiben nur zusammengefasste Zahlen ohne Bezug zu einzelnen Besuchen (zum Beispiel Aufrufe je Seite und Monat).",
+            ],
+            [
+              "Widerspruch",
+              "Mit dem Schalter unten (Art. 21 DSGVO). Er setzt das Cookie luibui_widerspruch (Abschnitt 8); solange es besteht, lädt dein Browser das Matomo-Skript nicht, und unser Server verwirft jede Messung, die trotzdem ankommt. Sendet dein Browser „Do Not Track“ oder „Global Privacy Control“, messen wir ebenfalls nicht. Der Widerspruch gilt für diesen Browser auf luibui.com und app.luibui.com; löschst du deine Cookies, ist er aufgehoben.",
+            ],
+          ]}
+        />
+        <WiderspruchSchalter />
       </section>
 
       <section>
@@ -228,6 +288,11 @@ export function Datenschutz() {
             ["Zähler falscher Zwei-Faktor-Codes", "Bis zum nächsten richtigen Code oder bis das Konto gelöscht wird."],
             ["Prüfwerte von Webhook-Lieferungen", "90 Tage; ältere Einträge werden beim nächsten Eingang für das Projekt gelöscht, alle spätestens mit dem Projekt."],
             ["IP-Adresse für die Missbrauchsgrenze", "Höchstens 24 Stunden, nur im Arbeitsspeicher."],
+            [
+              "Reichweitenmessung (Matomo)",
+              "Einzelne Aufrufe 12 Monate, danach nur zusammengefasste Zahlen (Abschnitt 3a). Die volle IP-Adresse für die Begrenzung der Aufrufe höchstens zwei Minuten, nur im Arbeitsspeicher.",
+            ],
+            ["Widerspruch gegen die Reichweitenmessung", "Das Cookie luibui_widerspruch gilt 400 Tage, bis du die Messung wieder aktivierst oder deine Cookies löschst."],
             ["Nachricht über das Kontaktformular", "Bei luibui gar nicht; im Postfach, bis die Anfrage erledigt ist."],
             [
               "Aktionsprotokoll",
@@ -239,9 +304,19 @@ export function Datenschutz() {
 
       <section>
         <h2>8. Cookies</h2>
+        {/* ENTWURF – anwaltlich prüfen: luibui_widerspruch und die Begründung ohne Banner (19.10.2026) */}
+        <Zeilen
+          zeilen={[
+            ["__Host-luibui_session", "Anmeldung im Entwicklerbereich. 14 Tage oder bis zum Abmelden. Nur app.luibui.com."],
+            ["luibui_geraet", "Schutz der Anmeldung vor Aussperrung. 180 Tage ab der letzten Anmeldung. Nur app.luibui.com, nur /api/v1/auth."],
+            ["luibui_sprache", "Gewählte Sprache, nur nach Klick auf „DE | EN“. Ein Jahr. luibui.com und app.luibui.com."],
+            ["luibui_widerspruch", "Widerspruch gegen die Reichweitenmessung, nur nach Klick auf den Schalter in Abschnitt 3a. 400 Tage. luibui.com und app.luibui.com."],
+          ]}
+        />
         <p>
-          <strong>luibui.com</strong> setzt von sich aus keine Cookies. Nur wenn du über „DE | EN“ eine Sprache wählst, setzen
-          wir das Cookie <code>luibui_sprache</code> (siehe unten).
+          <strong>luibui.com</strong> setzt von sich aus keine Cookies. Nur wenn du über „DE | EN“ eine Sprache wählst oder der
+          Reichweitenmessung widersprichst, setzen wir das Cookie <code>luibui_sprache</code> beziehungsweise{" "}
+          <code>luibui_widerspruch</code> (siehe unten).
         </p>
         <p>
           <strong>app.luibui.com</strong> setzt für die Anmeldung zwei Cookies, sobald du dich anmeldest:{" "}
@@ -267,9 +342,20 @@ export function Datenschutz() {
           an fremde Seiten mitgeschickt (SameSite=Lax).
         </p>
         <p>
-          Alle drei Cookies sind nach § 25 Abs. 2 Nr. 2 TDDDG einwilligungsfrei: ohne das Sitzungscookie ist keine Anmeldung
-          möglich, das Gerätecookie schützt die Anmeldung zu deinem Konto vor Aussperrung, und das Sprachcookie setzen wir nur
-          auf deine ausdrückliche Wahl, um die Seiten in der gewünschten Sprache auszuliefern. Weitere Cookies gibt es nicht. Deshalb gibt es kein Einwilligungsbanner.
+          <code>luibui_widerspruch</code> merkt sich, dass du der Reichweitenmessung widersprochen hast (Abschnitt 3a). Es
+          enthält nur „1“, keine Kennung, und wird nur gesetzt, wenn du den Schalter betätigst; schaltest du die Messung wieder
+          ein, wird es gelöscht. Es gilt 400 Tage (länger lassen Browser kein Cookie bestehen), für luibui.com und seine
+          Subdomains gemeinsam, wird nur über HTTPS übertragen (Secure) und nicht an fremde Seiten mitgeschickt
+          (SameSite=Lax). Anders als die übrigen Cookies ist es für Skripte lesbar, weil das Matomo-Skript vor jeder Messung
+          prüft, ob du widersprochen hast.
+        </p>
+        <p>
+          Alle vier Cookies sind nach § 25 Abs. 2 Nr. 2 TDDDG einwilligungsfrei: ohne das Sitzungscookie ist keine Anmeldung
+          möglich, das Gerätecookie schützt die Anmeldung zu deinem Konto vor Aussperrung, das Sprachcookie setzen wir nur
+          auf deine ausdrückliche Wahl, um die Seiten in der gewünschten Sprache auszuliefern, und das Widerspruchscookie ist
+          nötig, damit dein Widerspruch beachtet wird. Die Reichweitenmessung selbst setzt kein Cookie und speichert nichts
+          in deinem Browser (Abschnitt 3a). Weitere Cookies, Einträge im Speicher deines Browsers oder Inhalte fremder
+          Server gibt es nicht. Deshalb gibt es kein Einwilligungsbanner.
         </p>
       </section>
 
@@ -278,7 +364,8 @@ export function Datenschutz() {
         <p>
           Website, Entwicklerbereich, Datenbank, Dateiablage und Postfach werden bei der Mittwald CM Service GmbH &amp; Co. KG,
           Königsberger Straße 4–6, 32339 Espelkamp, betrieben. Das Unternehmen ist als Auftragsverarbeiter nach Art. 28
-          DSGVO tätig; ein entsprechender Vertrag besteht. Die Server stehen in Deutschland.
+          DSGVO tätig; ein entsprechender Vertrag besteht. Die Server stehen in Deutschland. Dort läuft auch unser eigenes
+          Matomo für die Reichweitenmessung (analytics.klatxt.de, Abschnitt 3a).
         </p>
         <p>
           Kaufst du Guthaben, erhält PayPal die in Abschnitt 5a genannten Angaben. Eine Weitergabe deiner Daten an weitere
@@ -331,7 +418,10 @@ export function Datenschutz() {
           <li>Berichtigung (Art. 16) und Löschung (Art. 17)</li>
           <li>Einschränkung der Verarbeitung (Art. 18)</li>
           <li>Datenübertragbarkeit (Art. 20)</li>
-          <li>Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21)</li>
+          <li>
+            Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21), für die Reichweitenmessung
+            direkt mit dem Schalter in Abschnitt 3a
+          </li>
         </ul>
         <p>
           Unter Konto im Entwicklerbereich lädst du alle zu deinem Konto gespeicherten Daten als ZIP herunter

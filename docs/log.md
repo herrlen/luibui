@@ -3064,3 +3064,24 @@ API ruff, ruff format, mypy, pytest gegen die Test-Datenbank (Port 55432).
 - Pakettyp im Ereignis „Scan Completed“ fehlt: Er steht nicht im Bericht; aufnehmen hieße das
   Berichtsformat ändern (eigener Task).
 - Angemeldete Seiten sind in der Bestandsaufnahme nicht abgedeckt (brauchen die echte API).
+
+## 2026-10-23 – Abhängigkeiten: `braces`-Ausnahme entfernt, vite, vitest, Pillow
+
+**Was:** Die Ausnahme für GHSA-vfj7-8cjw-p6xm (`braces` ≤ 3.0.3) in `apps/web/osv-scanner.toml`
+lief am 2026-11-03 ab. Eine korrigierte `braces`-Version gibt es weiterhin nicht, und auch das
+neueste `eslint-config-next` (16.4.2) zieht über `fast-glob` 3.3.1 → `micromatch` → `braces`.
+`@next/eslint-plugin-next` nutzt `fast-glob` nur an einer Stelle (`globSync` mit
+`onlyDirectories` für `settings.next.rootDir`, bei uns nicht gesetzt). Ein pnpm-Override ersetzt
+genau diese Kante durch `tinyglobby` (MIT, schon über typescript-eslint im Baum, gleiche
+Signatur); `braces` und `micromatch` sind aus dem Lockfile, die Ausnahme ist entfernt.
+
+**Außerdem:** Seit dem letzten Lauf meldet osv-scanner neue Lücken, die die CI ohnehin rot
+gemacht hätten: vite 8.3.1 → 8.3.5 und vitest/@vitest/mocker 5.0.2 → 5.0.5 (Entwicklung),
+Pillow 12.3.0 → 13.0.0 (über reportlab, PDF-Berichte und QR-Code der Zwei-Faktor-Anmeldung –
+zur Laufzeit in der API).
+
+**Geprüft:** osv-scanner 2.6.0 wie in der CI: keine Befunde. web `pnpm lint`, `pnpm test`;
+`apps/api/tests/test_pdf.py` ohne Datenbank (die DB-Tests laufen in der CI).
+
+**Offen:** Pillow ist Laufzeit der API und wird erst mit dem nächsten Ausrollen
+(`scripts/release.sh`) wirksam.

@@ -3128,3 +3128,37 @@ Umgebung auch ohne die Änderung fehl (Prozessgruppen in der Sandbox), in der CI
 - Folgeaufgabe: TOTP aller Konten zurücksetzen, Webhook-Geheimnisse neu erzeugen, Sessions
   beenden, übrige Secrets wechseln (Runbook, Abschnitt 3).
 - Len: Meldung nach Art. 33/34 DSGVO prüfen.
+
+## 2026-11-05 – SEC-15: Signaturen im Vorfallszeitraum prüfen, Plan für `REGISTER_SIGNING_KEY`
+
+**Anlass:** Mit der Stack-Umgebung war auch `REGISTER_SIGNING_KEY` lesbar. Len muss prüfen können,
+dass im Zeitraum nichts Unbekanntes signiert wurde.
+
+**Was:** `python -m luibui_api.register_kontrolle [--von …] [--bis …] [--oeffentlicher-schluessel …]`
+listet alle Versionen aus dem Zeitraum (Standard 27.10.–04.11.2026, Berlin, beide Tage
+einschließlich) und dazu jede Version mit beliebigem Datum, die nicht stimmig ist – wer an die
+Datenbank kam, kann `published_at` frei setzen. Je Version: Signatur gegen einen oder mehrere
+öffentliche Schlüssel (Übergang), Aussage gegen Datenbankzeile (Paket, Version, Archiv-Hash und
+-Größe, Prüfung, Vorversion, Änderungen; die beiden letzten erst ab S4-6 signiert), signierter
+Zeitpunkt gegen `published_at`, Prüfung (Konto, fertig, nicht gesperrt, Bericht-Hash, Ampel, Note),
+Audit-Eintrag `paket.veroeffentlicht` vom Eigentümer zur selben Zeit. Ausgabe nur Paketnamen,
+Versionen, Zeiten (öffentliche Register-Daten), keine Kontodaten; Exit 0/1/2.
+
+**Plan Schlüsselwechsel** (`docs/restore.md`, Abschnitt 4): Der öffentliche Schlüssel steht fest
+im Installer, die Aussage hat keine Schlüssel-ID, `versions` ist unveränderlich. Deshalb:
+Veröffentlichen anhalten, neuen Schlüssel offline erzeugen, stimmige Versionen in einer eigenen
+Tabelle `version_signaturen` zusätzlich neu signieren, eine Übergangszeit lang beide Signaturen
+ausliefern, neuer Installer vertraut nur noch dem neuen Schlüssel (ein Stichtag schützt nicht, der
+Angreifer kann rückdatieren), nach 90 Tagen die alte Signatur nicht mehr ausliefern. Dazu der
+Abgleich mit dem Backup vom 26.10.2026 als festere Prüfung.
+
+**Geprüft:** 6 neue Tests (`test_register_kontrolle.py`: Zeitraum in Berliner Zeit, echte Version
+stimmig, außerhalb des Standardzeitraums nicht gelistet, gefälschte Version im Zeitraum, rückdatierte
+Fälschung und fremde Signatur außerhalb werden gemeldet, abweichender Archiv-Hash, alter und neuer
+Schlüssel gemeinsam, ungültiger Schlüssel, Datumsprüfung). ruff, mypy, pytest grün (siehe SEC-14).
+
+**Offen:**
+- Len: `register_kontrolle` in Produktion laufen lassen und jede gelistete Version abgleichen,
+  dazu der Backup-Vergleich (Runbook, Abschnitt 1).
+- Folgeaufgaben (Code): `version_signaturen` + Neu-Signieren, Schlüsselliste mit IDs in API und
+  Installer, neue Installer-Version, Ende der Übergangszeit.

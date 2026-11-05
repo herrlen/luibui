@@ -102,8 +102,9 @@ als bekannt: `MASTER_KEY`, `REGISTER_SIGNING_KEY`, `POSTGRES_PASSWORD`, `WORKER_
 Volumes zusammen sind auch die Datenschlüssel in der Datenbank und damit die Projekt-Dateien zu
 lesen gewesen. Die Backups (age) waren es nicht: der private Schlüssel liegt nur bei Len.
 
-Reihenfolge: (0) Zugänge sperren, (2) `MASTER_KEY` wechseln, (3) die übrigen Secrets wechseln,
-(5) Neuverschlüsselung mit frischen Datenschlüsseln (Folgeaufgabe). Signaturschlüssel: SEC-15.
+Reihenfolge: (0) Zugänge sperren, (1) prüfen, ob etwas signiert wurde, (2) `MASTER_KEY` wechseln,
+(3) die übrigen Secrets wechseln, (4) Signaturschlüssel wechseln, (5) Neuverschlüsselung mit
+frischen Datenschlüsseln (Folgeaufgabe).
 
 ### 0. Zugänge sperren (Len)
 
@@ -111,6 +112,34 @@ Reihenfolge: (0) Zugänge sperren, (2) `MASTER_KEY` wechseln, (3) die übrigen S
 2. Datenschutz: Der Abfluss betrifft Konten (E-Mail, Passwort-Hash Argon2, TOTP-Geheimnisse) und
    Projekt-Dateien. Meldung an die Aufsichtsbehörde binnen 72 Stunden nach Kenntnis (Art. 33
    DSGVO) und Benachrichtigung der Betroffenen (Art. 34) prüfen – Entscheidung Len.
+
+### 1. Was wurde im Zeitraum signiert? (SEC-15)
+
+Listet alle Register-Versionen vom 27.10. bis 04.11.2026 (Berlin, beide Tage einschließlich) und
+dazu jede Version, die nicht stimmig ist, egal mit welchem Datum (wer an die Datenbank kam, kann
+`published_at` beliebig setzen). Geprüft werden Signatur, Aussage gegen Datenbankzeile, Prüfung
+(Konto, fertig, Bericht-Hash, Ampel, Note) und der Audit-Eintrag `paket.veroeffentlicht`.
+
+```bash
+mw container list -p p-yw5cv5                       # ID des api-Containers
+mw container exec <api-id> "python -m luibui_api.register_kontrolle"
+```
+
+Ausgabe: je Version Zeit, `namespace/name@version`, `stimmig` oder `AUFFÄLLIG` mit Grund. Exit-Code
+0 = alles stimmig, 1 = mindestens eine auffällige Version, 2 = kein Schlüssel. Andere Zeiträume:
+`--von 2026-10-20 --bis 2026-11-05`. Jede gelistete Version mit dem Autor abgleichen. Das Skript
+ist eine Plausibilitätsprüfung: Wer schreiben konnte, konnte auch passende Zeilen schreiben. Fester
+ist der Vergleich mit dem Backup vom 26.10.2026 (Abschnitt „Wiederherstellen“, Schritte 1–2, dann
+lokal einspielen):
+
+```bash
+psql -d luibui_26_10 -Atc "SELECT id, version, archive_sha256, encode(signature,'hex') FROM versions ORDER BY id" > vorher.txt
+mw container exec <postgres-id> "psql -U luibui -d luibui -Atc \"SELECT id, version, archive_sha256, encode(signature,'hex') FROM versions WHERE published_at < '2026-10-27' ORDER BY id\"" > jetzt.txt
+diff vorher.txt jetzt.txt                            # leer: keine alte Version verändert oder untergeschoben
+```
+
+Eine unbekannte Version: im Admin zurückziehen (`yanked_at`), nie löschen, und in `docs/log.md`
+festhalten.
 
 ### 2. `MASTER_KEY` wechseln (SEC-14)
 
@@ -184,6 +213,51 @@ Datenbank hatte, kennt die Geheimnisse **selbst**. Deshalb zusätzlich:
 | `POSTGRES_PASSWORD`, `WORKER_DB_PASSWORD`, `OPS_DB_PASSWORD` | `ALTER ROLE … PASSWORD` im postgres-Container, neue Werte in die Stack-Umgebung, Ausrollen |
 | `SMTP_PASSWORD`, `PAYPAL_SECRET`, `MATOMO_TOKEN` | beim jeweiligen Dienst neu erzeugen, in `~/.config/luibui/*.env`, Ausrollen |
 | Passwörter der Nutzer | Argon2-Hashes waren lesbar: Nutzer zum Ändern auffordern (Teil der Benachrichtigung nach Art. 34) |
+
+### 4. `REGISTER_SIGNING_KEY` wechseln (Plan, SEC-15)
+
+Ausgangslage: `luibui install` und `luibui audit` vertrauen genau einem öffentlichen Schlüssel, der
+**fest im Paket** steht (`packages/install/luibui_install/register.py`,
+`OEFFENTLICHER_SCHLUESSEL`), nie dem Server. Die Aussage einer Version trägt keine Schlüssel-ID,
+und Versionen sind in der Datenbank unveränderlich (Trigger `versions_unveraenderlich`). Ein neuer
+Schlüssel wirkt deshalb erst mit einer neuen Version des Installers; wer den alten Installer hat,
+kann neu signierte Versionen nicht mehr prüfen.
+
+1. **Sofort (ohne Code):** Veröffentlichen anhalten (`REGISTER_SIGNING_KEY` leer setzen: das
+   Register antwortet beim Veröffentlichen 503, Installieren geht weiter). Unbekannte Versionen
+   aus Abschnitt 1 zurückziehen.
+2. **Neuen Schlüssel erzeugen**, offline bei Len: `openssl rand -base64 32`, Passwortmanager und
+   offline. Öffentlichen Schlüssel ableiten:
+   ```bash
+   uv run python -c "import base64,sys;from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey as K;from cryptography.hazmat.primitives.serialization import Encoding as E,PublicFormat as F;print(base64.b64encode(K.from_private_bytes(base64.b64decode(sys.stdin.read())).public_key().public_bytes(E.Raw,F.Raw)).decode())"
+   ```
+3. **Neu signieren:** Jede nicht zurückgezogene Version, die Abschnitt 1 als stimmig zeigt, bekommt
+   eine zweite Signatur mit dem neuen Schlüssel über die **unveränderte** Aussage. Sie kommt in eine
+   eigene Tabelle `version_signaturen (version_id, schluessel_id, signatur, erstellt_am)`, damit
+   `versions` unveränderlich bleibt. Auffällige Versionen werden nicht neu signiert, sondern
+   zurückgezogen. (Folgeaufgabe, Code: Migration, Befehl `python -m luibui_api.neu_signieren`.)
+4. **Beide Signaturen ausliefern (Übergangszeit):** Die API liefert je Version weiter `signatur`
+   (alter Schlüssel, für installierte alte Installer) und neu `signaturen` mit Schlüssel-ID.
+   `GET /api/v1/register/schluessel` nennt beide öffentlichen Schlüssel mit ID und Datum;
+   luibui.com veröffentlicht den neuen mit Fingerabdruck (SHA-256), `SECURITY.md` und „So prüfen
+   wir“ nennen Wechsel und Grund. Neue Versionen werden nur noch mit dem neuen Schlüssel signiert.
+5. **Neuer Installer:** `OEFFENTLICHER_SCHLUESSEL` wird der neue Schlüssel; der Installer prüft nur
+   noch `signaturen` mit diesem Schlüssel und vertraut dem alten **nicht** mehr – ein Datum würde
+   nicht schützen, weil der Angreifer mit dem alten Schlüssel beliebig rückdatieren kann.
+   `luibui audit` prüft installierte Pakete gegen die neue Signatur und rät alten Installern zum
+   Update. Neue Version von `luibui-install` und `luibui` veröffentlichen.
+6. **Ende der Übergangszeit** (90 Tage nach Schritt 5): `signatur` mit dem alten Schlüssel nicht
+   mehr ausliefern; alte Installer melden dann „Signatur stimmt nicht“ und installieren nichts
+   (sicherer Fehlschlag). Den gestohlenen Schlüssel nie wieder verwenden.
+7. `REGISTER_SIGNING_KEY` im Stack auf den neuen Wert; `scripts/release.sh` übernimmt ihn danach
+   aus dem Stack.
+
+Restrisiko in der Übergangszeit: Alte Installer vertrauen weiter dem gestohlenen Schlüssel. Sie
+laden aber nur von luibui.com (HTTPS) und prüfen dort Signatur, Archiv-Hash und Größe; eine
+Fälschung müsste also über unsere Datenbank laufen, und die prüft Abschnitt 1.
+
+Prüfskript mit beiden Schlüsseln (Übergang): `python -m luibui_api.register_kontrolle
+--oeffentlicher-schluessel <alt> --oeffentlicher-schluessel <neu>`.
 
 ### 5. Neuverschlüsselung mit frischen Datenschlüsseln (Folgeaufgabe)
 

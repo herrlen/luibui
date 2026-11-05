@@ -24,14 +24,18 @@ class Settings(BaseSettings):
     db_pool_size: int = 5
     health_db_timeout_seconds: float = 2.0
     master_key: SecretStr | None = None
+    master_key_old: SecretStr | None = None
+    """Only while MASTER_KEY is being changed (SEC-14): the previous key. With it set, the API
+    start re-wraps every stored key from it to MASTER_KEY (``luibui_api.schluesselwechsel``)."""
     register_signing_key: SecretStr | None = None
     nachpruefung: bool = True
     """Nightly re-check of published versions (S4-7); off in tests, which call it directly."""
     """Ed25519 private key (32-byte seed, base64) that signs published versions (S4-2). Like
     MASTER_KEY it must be kept in a second place: without it no new version can be signed with
     the key that installed packages trust."""
-    """32 random bytes, base64. Encrypts the per-project data keys (S2-7). Never rotate by
-    replacing it: every stored file would become unreadable."""
+    """32 random bytes, base64. Encrypts the per-project data keys (S2-7). Never change it by just
+    replacing it: every stored file would become unreadable. Change it with MASTER_KEY_OLD and
+    ``python -m luibui_api.schluesselwechsel`` (docs/restore.md, "Schlüsselwechsel")."""
     storage_root: Path = Path("/projects")
     scratch_root: Path = Path("/scratch")
     """Shared with the worker: uploads are unpacked to ``<scratch_root>/<job-id>`` for the scan."""

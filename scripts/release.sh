@@ -3,6 +3,8 @@
 #
 #   scripts/release.sh                 alles: Prüfungen, Images, Push, Ausrollen
 #   scripts/release.sh --ohne-deploy   nur prüfen, bauen und pushen
+#   MASTER_KEY_WECHSEL=1 scripts/release.sh        neuer MASTER_KEY, alter als MASTER_KEY_OLD
+#   MASTER_KEY_OLD_ENTFERNEN=1 scripts/release.sh  Wechsel abschließen (docs/restore.md)
 #
 # Builds exactly the committed state (git archive HEAD), never the working tree. Before the
 # rollout the new images are pulled onto the server by short-lived containers: mittwald stops the
@@ -101,6 +103,21 @@ env_of() { jq -r --arg s "$1" --arg k "$2" '.[0].services[] | select(.serviceNam
 PG="$(env_of postgres POSTGRES_PASSWORD)"
 MK="$(env_of api MASTER_KEY)"
 [[ -n "$PG" && -n "$MK" ]] || fehler "Secrets aus dem laufenden Stack nicht lesbar"
+# MASTER_KEY change (SEC-14, docs/restore.md "Schlüsselwechsel"). MASTER_KEY_WECHSEL=1 makes a new
+# key and keeps the current one as MASTER_KEY_OLD; the API re-wraps all stored keys on start. The
+# old key stays in the stack until MASTER_KEY_OLD_ENTFERNEN=1 (after the dry run shows 0).
+MKO="$(env_of api MASTER_KEY_OLD)"
+if [[ "${MASTER_KEY_WECHSEL:-0}" == 1 ]]; then
+  [[ -z "$MKO" ]] || fehler "MASTER_KEY_OLD ist noch gesetzt: erst den laufenden Wechsel abschließen"
+  MKO="$MK"
+  MK="$(openssl rand -base64 32)"
+  echo "Hinweis: MASTER_KEY wird gewechselt. Neuen Schlüssel aus mStudio (api, Umgebung) zweitsichern."
+elif [[ "${MASTER_KEY_OLD_ENTFERNEN:-0}" == 1 ]]; then
+  MKO=""
+  echo "Hinweis: MASTER_KEY_OLD wird aus dem Stack entfernt."
+elif [[ -n "$MKO" ]]; then
+  echo "Hinweis: MASTER_KEY_OLD ist gesetzt (Schlüsselwechsel nicht abgeschlossen, docs/restore.md)"
+fi
 ANNAHME="${ANNAHME_OFFEN:-$(env_of api ANNAHME_OFFEN)}"
 # Register signing key (S4-2): created once, then always taken from the running stack. Never
 # printed; Len copies it from mStudio (container api, environment) into the password manager.
@@ -166,6 +183,7 @@ MT_TOKEN="${MATOMO_TOKEN:-$(env_of web MATOMO_TOKEN)}"
 {
   printf 'POSTGRES_PASSWORD=%s\n' "$PG"
   printf 'MASTER_KEY=%s\n' "$MK"
+  printf 'MASTER_KEY_OLD=%s\n' "$MKO"
   printf 'WORKER_DB_PASSWORD=%s\n' "$WPW"
   printf 'OPS_DB_PASSWORD=%s\n' "$OPW"
   printf 'WORKER_DATABASE_URL=%s\n' "$W_URL"
@@ -185,7 +203,7 @@ MT_TOKEN="${MATOMO_TOKEN:-$(env_of web MATOMO_TOKEN)}"
   printf 'MATOMO_SITE_ID=%s\n' "$MT_SITE"
   printf 'MATOMO_TOKEN=%s\n' "$MT_TOKEN"
 } >"$ENVFILE"
-unset STATE PG MK SK SMTP WPW OPW OWNER_URL W_URL O_URL PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM MT_URL MT_SITE MT_TOKEN MATOMO_TOKEN
+unset STATE PG MK MKO SK SMTP WPW OPW OWNER_URL W_URL O_URL PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM MT_URL MT_SITE MT_TOKEN MATOMO_TOKEN
 echo "Annahme offen: ${ANNAHME:-false}"
 
 # Pull the new images onto the server while the old containers still serve. Each helper runs

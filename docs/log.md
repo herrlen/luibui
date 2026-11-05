@@ -3085,3 +3085,46 @@ zur Laufzeit in der API).
 
 **Offen:** Pillow ist Laufzeit der API und wird erst mit dem nächsten Ausrollen
 (`scripts/release.sh`) wirksam.
+
+## 2026-11-05 – SEC-14: `MASTER_KEY` wechseln nach dem mittwald-Vorfall
+
+**Anlass:** MCP-Tokens bei mittwald vom 27.10. bis 04.11.2026 abgeflossen; Stack-Umgebung und
+Volumes waren lesbar. `MASTER_KEY` gilt als bekannt. Bisher hieß es in `settings.py` „nie
+wechseln“, weil ein bloßes Ersetzen alle Dateien unlesbar macht.
+
+**Was:** `python -m luibui_api.schluesselwechsel [--probelauf|--dry-run]` öffnet jeden mit
+`MASTER_KEY` verpackten Wert mit `MASTER_KEY_OLD` und verpackt ihn neu mit `MASTER_KEY`, in einer
+Transaktion mit Zeilensperre. Nicht nur die Datenschlüssel der Projekte, sondern alle vier Spalten:
+`projects.data_key_enc`, `packages.data_key_enc` (Register-Archive), `projects.webhook_secret_enc`,
+`users.totp_secret_enc` – mit nur den Projekt-Schlüsseln wären danach Register, Webhooks und
+Zwei-Faktor kaputt gewesen. Die AAD-Kontexte kommen aus dem Code, der die Werte schreibt; ein Test
+schlägt fehl, sobald ein Modell eine neue `*_enc`-Spalte bekommt, die nicht in `FELDER` steht.
+Wiederholbar (ein Wert, der mit dem neuen Schlüssel aufgeht, bleibt), alles oder nichts (ein Wert,
+der mit keinem aufgeht, bricht ab, nichts geändert, Exit 1), gleiche Schlüssel werden abgelehnt,
+`updated_at` bleibt. Log nur Zahlen je Spalte. `MASTER_KEY_OLD` neu in `settings.py`, Stack,
+Compose, `.env.example`; der API-Entrypoint führt den Wechsel vor dem Start aus, solange
+`MASTER_KEY_OLD` gesetzt ist, und startet bei Fehler nicht. `scripts/release.sh`:
+`MASTER_KEY_WECHSEL=1` (neuer Schlüssel, alter nach `MASTER_KEY_OLD`, bricht ab, wenn schon ein
+Wechsel läuft) und `MASTER_KEY_OLD_ENTFERNEN=1`; ohne Schalter wird ein gesetztes
+`MASTER_KEY_OLD` mitgenommen. Runbook: `docs/restore.md`, „Schlüsselwechsel nach einem Vorfall“.
+
+**Entscheidung:** als Befehl der API, nicht in `apps/ops`: Das ops-Image hat nur psycopg, keine
+Kryptografie und kein Modell; die API hat beides und den Schlüssel ohnehin. Keine neue Abhängigkeit.
+
+**Geprüft:** 7 neue Tests (`test_schluesselwechsel.py`: alt → neu mit Archiv-Download über die API
+nur mit dem neuen Schlüssel, zweiter Lauf ändert nichts, Probelauf schreibt nichts, falscher alter
+Schlüssel scheitert laut ohne Änderung, ein kaputter Wert rollt alle zurück, fehlende/ungültige/
+gleiche Schlüssel, keine Schlüssel, Werte oder IDs im Log, Abdeckung aller `*_enc`-Spalten).
+ruff, ruff format, mypy, pytest gegen PostgreSQL 16 lokal: 1682 grün;
+`apps/worker/tests/test_runner.py::test_timeout_kills_the_whole_process_group` schlägt in dieser
+Umgebung auch ohne die Änderung fehl (Prozessgruppen in der Sandbox), in der CI prüfen.
+`release.sh` nur mit `bash -n` geprüft, nicht gegen mittwald.
+
+**Offen:**
+- Len: Wechsel nach Runbook ausführen (Schritte 0, 2, 3), alten Schlüssel aufheben, solange es
+  Backups von vor dem Wechsel gibt.
+- Folgeaufgabe: Neuverschlüsselung aller Dateien mit frischen Datenschlüsseln (Entwurf im
+  Runbook, Abschnitt 5) – die Datenschlüssel selbst können bekannt sein.
+- Folgeaufgabe: TOTP aller Konten zurücksetzen, Webhook-Geheimnisse neu erzeugen, Sessions
+  beenden, übrige Secrets wechseln (Runbook, Abschnitt 3).
+- Len: Meldung nach Art. 33/34 DSGVO prüfen.

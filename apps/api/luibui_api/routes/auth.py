@@ -36,6 +36,7 @@ from luibui_api.security import (
     hash_password,
     new_secret,
     new_totp_secret,
+    password_needs_rehash,
     sha256_hex,
     totp_schritt,
     totp_uri,
@@ -505,6 +506,9 @@ def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSessio
             limiter.hit(*keys)
             raise fehler(status.HTTP_401_UNAUTHORIZED, "totp_falsch", "Code falsch")
     limiter.reset(keys[1])
+    if password_needs_rehash(user.password_hash):
+        # Hashes made with older Argon2 parameters are upgraded while the password is at hand.
+        user.password_hash = hash_password(body.passwort)
     user.last_login_at = datetime.now(UTC)
     audit(db, user.id, "konto.angemeldet", "user", user.id)
     start_session(db, response, user)

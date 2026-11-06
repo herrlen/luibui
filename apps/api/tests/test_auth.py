@@ -90,6 +90,22 @@ def test_password_is_stored_as_argon2(api: Api, _migrated: str) -> None:
     assert len(session_hash) == 64
 
 
+def test_login_upgrades_a_hash_with_old_argon2_parameters(api: Api, _migrated: str) -> None:
+    from argon2 import PasswordHasher
+
+    api.user("anna@example.org")
+    alt = PasswordHasher(time_cost=1, memory_cost=8192, parallelism=1).hash(PW)
+    engine = create_engine(_migrated)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE users SET password_hash = :h"), {"h": alt})
+    assert login(api, "anna@example.org")[1].status_code == 200
+    with engine.connect() as conn:
+        neu = conn.execute(text("SELECT password_hash FROM users")).scalar_one()
+    engine.dispose()
+    assert neu != alt and neu.startswith("$argon2id$") and "m=65536" in neu
+    assert login(api, "anna@example.org")[1].status_code == 200
+
+
 def test_login_logout(api: Api) -> None:
     api.user("anna@example.org")
     c, r = login(api, "ANNA@example.org")

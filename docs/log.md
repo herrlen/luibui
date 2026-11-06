@@ -3085,3 +3085,19 @@ zur Laufzeit in der API).
 
 **Offen:** Pillow ist Laufzeit der API und wird erst mit dem nächsten Ausrollen
 (`scripts/release.sh`) wirksam.
+
+## 2026-11-06 — Krypto- & Sicherheits-Audit (Branch `security/krypto-audit`)
+
+Audit nach dem einheitlichen Standard aller Projekte, Bericht in `SECURITY_AUDIT.md`, Krypto-Policy
+in `SECURITY.md`. Kein kritischer oder hoher Befund.
+
+**Umgesetzt (je ein Commit `security: …`):** HSTS in Web und API (F-01); Schlüsselbund mit
+`MASTER_KEY_ID`/`MASTER_KEYS_ALT`, HKDF-Schlüssel pro Zweck und Format `v1:<keyId>:…` für alle
+mit `wrap_key` gespeicherten Geheimnisse, Altformat `LBK1` weiter lesbar, Migrationsskript
+`python -m luibui_api.schluessel_migration --dry-run` (F-02); Rehash-on-Login für Argon2 (F-03);
+`minimatch` über einen pnpm-Override auf 11 (F-04, nur Lint).
+
+**Offen (Len):** Migrationsskript nach dem Ausrollen einmal mit `--dry-run`, dann mit
+`--backup-vorhanden` laufen lassen (hebt Altwerte auf `v1`); Port 5432 im Stack von außen prüfen;
+„HTTPS erzwingen“ für alle Subdomains im mStudio prüfen, bevor HSTS mit `includeSubDomains`
+ausgerollt wird. Gerätecookies werden mit dem Ausrollen einmal ungültig (neuer HMAC-Schlüssel).

@@ -14,7 +14,7 @@ import pyotp
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
-from luibui_api.storage import master_key
+from luibui_api.storage import keyring
 from luibui_api.storage.crypto import DecryptionError, unwrap_key, wrap_key
 
 PASSWORD_MIN = 12
@@ -57,17 +57,17 @@ def new_totp_secret() -> str:
     return pyotp.random_base32()
 
 
-def _totp_context(user_id: uuid.UUID) -> str:
+def totp_context(user_id: uuid.UUID) -> str:
     return f"totp:{user_id}"
 
 
 def encrypt_totp_secret(user_id: uuid.UUID, secret: str) -> bytes:
-    return wrap_key(master_key(), secret.encode(), _totp_context(user_id))
+    return wrap_key(keyring(), secret.encode(), totp_context(user_id))
 
 
 def decrypt_totp_secret(user_id: uuid.UUID, encrypted: bytes) -> str | None:
     try:
-        return unwrap_key(master_key(), encrypted, _totp_context(user_id)).decode()
+        return unwrap_key(keyring(), encrypted, totp_context(user_id)).decode()
     except DecryptionError:
         return None
 

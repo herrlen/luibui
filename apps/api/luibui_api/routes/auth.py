@@ -42,7 +42,7 @@ from luibui_api.security import (
     verify_password,
 )
 from luibui_api.settings import get_settings
-from luibui_api.storage import master_key
+from luibui_api.storage import hmac_key
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -430,7 +430,7 @@ GERAET_TAGE = 180
 
 def _geraet_mac(user_id: uuid.UUID, nonce: str) -> str | None:
     try:
-        schluessel = master_key()
+        schluessel = hmac_key("geraet")
     except RuntimeError:  # no MASTER_KEY (local without storage): no known devices
         return None
     return hmac.new(schluessel, f"geraet:{user_id}:{nonce}".encode(), hashlib.sha256).hexdigest()

@@ -31,7 +31,7 @@ from luibui_api.db import _sessionmaker
 from luibui_api.errors import fehler
 from luibui_api.models import Project, User, WebhookLieferung
 from luibui_api.settings import get_settings
-from luibui_api.storage import master_key
+from luibui_api.storage import keyring
 from luibui_api.storage.crypto import DecryptionError, unwrap_key, wrap_key
 from luibui_api.uploads import Upload, create_scan
 from luibui_scan.intake.safe_git import canonical_url
@@ -45,7 +45,7 @@ ABSTAND = timedelta(minutes=1)
 NULL_COMMIT = "0" * 40
 
 
-def _kontext(project_id: uuid.UUID) -> str:
+def webhook_kontext(project_id: uuid.UUID) -> str:
     return f"webhook:{project_id}"
 
 
@@ -53,7 +53,7 @@ def _geheimnis(p: Project) -> str | None:
     if p.webhook_secret_enc is None:
         return None
     try:
-        return unwrap_key(master_key(), p.webhook_secret_enc, _kontext(p.id)).decode()
+        return unwrap_key(keyring(), p.webhook_secret_enc, webhook_kontext(p.id)).decode()
     except DecryptionError:
         return None
 
@@ -254,7 +254,7 @@ def webhook_einrichten(project_id: uuid.UUID, caller: SessionCaller, db: DbSessi
     """Creates a new secret; an existing one stops working at once."""
     p = _git_projekt(db, project_id, caller)
     geheimnis = secrets.token_urlsafe(32)
-    p.webhook_secret_enc = wrap_key(master_key(), geheimnis.encode(), _kontext(p.id))
+    p.webhook_secret_enc = wrap_key(keyring(), geheimnis.encode(), webhook_kontext(p.id))
     audit(db, caller.user.id, "webhook.eingerichtet", "project", p.id)
     db.commit()
     return WebhookInfo(

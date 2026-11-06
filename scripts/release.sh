@@ -100,6 +100,9 @@ STATE="$(mw stack list -p "$PROJECT" -o json 2>/dev/null)"
 env_of() { jq -r --arg s "$1" --arg k "$2" '.[0].services[] | select(.serviceName==$s) | .deployedState.envs[$k] // empty' <<<"$STATE"; }
 PG="$(env_of postgres POSTGRES_PASSWORD)"
 MK="$(env_of api MASTER_KEY)"
+# Key rotation (SECURITY.md): kept from the running stack like MASTER_KEY, never printed.
+MKID="$(env_of api MASTER_KEY_ID)"
+MKALT="$(env_of api MASTER_KEYS_ALT)"
 [[ -n "$PG" && -n "$MK" ]] || fehler "Secrets aus dem laufenden Stack nicht lesbar"
 ANNAHME="${ANNAHME_OFFEN:-$(env_of api ANNAHME_OFFEN)}"
 # Register signing key (S4-2): created once, then always taken from the running stack. Never
@@ -166,6 +169,8 @@ MT_TOKEN="${MATOMO_TOKEN:-$(env_of web MATOMO_TOKEN)}"
 {
   printf 'POSTGRES_PASSWORD=%s\n' "$PG"
   printf 'MASTER_KEY=%s\n' "$MK"
+  printf 'MASTER_KEY_ID=%s\n' "$MKID"
+  printf 'MASTER_KEYS_ALT=%s\n' "$MKALT"
   printf 'WORKER_DB_PASSWORD=%s\n' "$WPW"
   printf 'OPS_DB_PASSWORD=%s\n' "$OPW"
   printf 'WORKER_DATABASE_URL=%s\n' "$W_URL"
@@ -185,7 +190,7 @@ MT_TOKEN="${MATOMO_TOKEN:-$(env_of web MATOMO_TOKEN)}"
   printf 'MATOMO_SITE_ID=%s\n' "$MT_SITE"
   printf 'MATOMO_TOKEN=%s\n' "$MT_TOKEN"
 } >"$ENVFILE"
-unset STATE PG MK SK SMTP WPW OPW OWNER_URL W_URL O_URL PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM MT_URL MT_SITE MT_TOKEN MATOMO_TOKEN
+unset STATE PG MK MKID MKALT SK SMTP WPW OPW OWNER_URL W_URL O_URL PP_ID PP_SECRET PP_WEBHOOK BACKUP_KEY ALARM MT_URL MT_SITE MT_TOKEN MATOMO_TOKEN
 echo "Annahme offen: ${ANNAHME:-false}"
 
 # Pull the new images onto the server while the old containers still serve. Each helper runs

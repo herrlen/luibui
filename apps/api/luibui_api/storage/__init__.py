@@ -1,7 +1,7 @@
 """The only way project files are written or read (CLAUDE.md rule 10).
 
-AES-256-GCM with one data key per project, encrypted with ``MASTER_KEY``. Never plaintext on the
-volume, never file contents in logs.
+AES-256-GCM with one data key per project, encrypted with a key derived from ``MASTER_KEY``.
+Never plaintext on the volume, never file contents in logs.
 """
 
 import base64
@@ -13,7 +13,10 @@ from luibui_api.settings import get_settings
 from luibui_api.storage.blobs import BlobStore, new_storage_key
 from luibui_api.storage.crypto import (
     KEY_BYTES,
+    KEY_ID,
     DecryptionError,
+    Keyring,
+    derive_key,
     new_data_key,
     unwrap_key,
     wrap_key,
@@ -22,9 +25,13 @@ from luibui_api.storage.crypto import (
 __all__ = [
     "BlobStore",
     "DecryptionError",
+    "Keyring",
     "blob_store",
+    "hmac_key",
+    "keyring",
     "master_key",
     "new_storage_key",
+    "parse_old_keys",
     "project_data_key",
 ]
 
@@ -47,6 +54,34 @@ def master_key() -> bytes:
     return parse_master_key(secret.get_secret_value())
 
 
+def parse_old_keys(value: str) -> dict[str, bytes]:
+    """``MASTER_KEYS_ALT``: older master keys as ``<keyId>:<base64>``, comma-separated."""
+    keys: dict[str, bytes] = {}
+    for eintrag in filter(None, (e.strip() for e in value.split(","))):
+        key_id, _, wert = eintrag.partition(":")
+        if not KEY_ID.fullmatch(key_id) or key_id in keys:
+            raise ValueError("MASTER_KEYS_ALT: ungültige oder doppelte Schlüssel-ID")
+        keys[key_id] = parse_master_key(wert)
+    return keys
+
+
+def keyring() -> Keyring:
+    """The current master key (``MASTER_KEY``, ID ``MASTER_KEY_ID``) and the older ones."""
+    s = get_settings()
+    current_id = s.master_key_id or "k1"
+    if not KEY_ID.fullmatch(current_id):
+        raise ValueError("MASTER_KEY_ID: nur a-z und 0-9, höchstens 16 Zeichen")
+    alt = s.master_keys_alt.get_secret_value() if s.master_keys_alt is not None else ""
+    keys = parse_old_keys(alt)
+    keys.pop(current_id, None)
+    return Keyring(current_id, {current_id: master_key(), **keys})
+
+
+def hmac_key(purpose: str) -> bytes:
+    """Key for an HMAC (e.g. ``geraet``), derived from the current master key."""
+    return derive_key(master_key(), purpose)
+
+
 @lru_cache
 def blob_store() -> BlobStore:
     return BlobStore(get_settings().storage_root)
@@ -58,6 +93,6 @@ def project_data_key(project_id: uuid.UUID, data_key_enc: bytes | None) -> tuple
     The caller stores ``data_key_enc`` on the project when it was newly created.
     """
     if data_key_enc is not None:
-        return unwrap_key(master_key(), data_key_enc, str(project_id)), data_key_enc
+        return unwrap_key(keyring(), data_key_enc, str(project_id)), data_key_enc
     data_key = new_data_key()
-    return data_key, wrap_key(master_key(), data_key, str(project_id))
+    return data_key, wrap_key(keyring(), data_key, str(project_id))

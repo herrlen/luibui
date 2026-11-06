@@ -7,6 +7,7 @@
 | Datenbank (Konten, Projekte, Berichte, Guthaben) | `pg_dump` im Container `ops`, verschlüsselt mit age an Lens öffentlichen Schlüssel, Volume `luibui-backup` | täglich 01:05 (Berlin) | 14 Dateien im Volume |
 | Alle Volumes (auch `luibui-backup`, `luibui-projects`) | Projekt-Backup von mittwald | täglich 01:39 | 30 Tage bei mittwald |
 | `MASTER_KEY`, `POSTGRES_PASSWORD`, `REGISTER_SIGNING_KEY` | nur in der Stack-Konfiguration bei mittwald | – | **zusätzlich bei Len sichern** |
+| nach einer Schlüsselrotation: `MASTER_KEY_ID`, `MASTER_KEYS_ALT` (SECURITY.md) | nur in der Stack-Konfiguration bei mittwald | – | **zusätzlich bei Len sichern**; ältere Backups brauchen den alten Schlüssel |
 
 Vor jeder Verschlüsselung prüft `ops`, ob sich das Backup wiederherstellen lässt: Der Dump wird in
 die Datenbank `luibui_restore_test` auf demselben Server eingespielt, die Zeilenzahl jeder Tabelle

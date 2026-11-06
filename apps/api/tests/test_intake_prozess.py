@@ -23,7 +23,13 @@ def _zip(tmp_path: Path, eintraege: dict[str, bytes]) -> Path:
 def test_child_environment_holds_no_secrets(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    for name in ("MASTER_KEY", "DATABASE_URL", "REGISTER_SIGNING_KEY", "PAYPAL_SECRET"):
+    for name in (
+        "MASTER_KEY",
+        "MASTER_KEYS_ALT",
+        "DATABASE_URL",
+        "REGISTER_SIGNING_KEY",
+        "PAYPAL_SECRET",
+    ):
         monkeypatch.setenv(name, "geheim")
     env = intake_prozess.kind_env(tmp_path)
     assert set(env) <= {"PATH", "HOME", "TMPDIR", "PYTHONDONTWRITEBYTECODE", "LANG", "LC_ALL", "TZ"}

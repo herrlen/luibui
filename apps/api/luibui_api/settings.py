@@ -24,14 +24,20 @@ class Settings(BaseSettings):
     db_pool_size: int = 5
     health_db_timeout_seconds: float = 2.0
     master_key: SecretStr | None = None
+    """32 random bytes, base64. HKDF derives the key that encrypts the per-project data keys and
+    other stored secrets (S2-7). Never replace it without the rotation in SECURITY.md: every
+    stored file would become unreadable."""
+    master_key_id: str = "k1"
+    """ID of MASTER_KEY in stored ciphertexts (``v1:<keyId>:…``). Rotation: new MASTER_KEY with a
+    new ID, the old one into MASTER_KEYS_ALT, then ``python -m luibui_api.schluessel_migration``."""
+    master_keys_alt: SecretStr | None = None
+    """Older master keys that may only decrypt, ``<keyId>:<base64>`` comma-separated."""
     register_signing_key: SecretStr | None = None
     nachpruefung: bool = True
     """Nightly re-check of published versions (S4-7); off in tests, which call it directly."""
     """Ed25519 private key (32-byte seed, base64) that signs published versions (S4-2). Like
     MASTER_KEY it must be kept in a second place: without it no new version can be signed with
     the key that installed packages trust."""
-    """32 random bytes, base64. Encrypts the per-project data keys (S2-7). Never rotate by
-    replacing it: every stored file would become unreadable."""
     storage_root: Path = Path("/projects")
     scratch_root: Path = Path("/scratch")
     """Shared with the worker: uploads are unpacked to ``<scratch_root>/<job-id>`` for the scan."""

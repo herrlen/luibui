@@ -36,13 +36,14 @@ from luibui_api.security import (
     hash_password,
     new_secret,
     new_totp_secret,
+    password_needs_rehash,
     sha256_hex,
     totp_schritt,
     totp_uri,
     verify_password,
 )
 from luibui_api.settings import get_settings
-from luibui_api.storage import master_key
+from luibui_api.storage import hmac_key
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -430,7 +431,7 @@ GERAET_TAGE = 180
 
 def _geraet_mac(user_id: uuid.UUID, nonce: str) -> str | None:
     try:
-        schluessel = master_key()
+        schluessel = hmac_key("geraet")
     except RuntimeError:  # no MASTER_KEY (local without storage): no known devices
         return None
     return hmac.new(schluessel, f"geraet:{user_id}:{nonce}".encode(), hashlib.sha256).hexdigest()
@@ -505,6 +506,9 @@ def anmelden(body: Anmeldung, request: Request, response: Response, db: DbSessio
             limiter.hit(*keys)
             raise fehler(status.HTTP_401_UNAUTHORIZED, "totp_falsch", "Code falsch")
     limiter.reset(keys[1])
+    if password_needs_rehash(user.password_hash):
+        # Hashes made with older Argon2 parameters are upgraded while the password is at hand.
+        user.password_hash = hash_password(body.passwort)
     user.last_login_at = datetime.now(UTC)
     audit(db, user.id, "konto.angemeldet", "user", user.id)
     start_session(db, response, user)

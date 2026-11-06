@@ -46,6 +46,9 @@ services:
       LUIBUI_ENV: prod
       DATABASE_URL: postgresql+psycopg://luibui:${POSTGRES_PASSWORD}@postgres:5432/luibui
       MASTER_KEY: ${MASTER_KEY}
+      # Key rotation (SECURITY.md): ID of MASTER_KEY (empty = k1) and older keys for decrypting.
+      MASTER_KEY_ID: ${MASTER_KEY_ID}
+      MASTER_KEYS_ALT: ${MASTER_KEYS_ALT}
       # Ed25519 seed that signs published register versions (S4-2); kept like MASTER_KEY.
       REGISTER_SIGNING_KEY: ${REGISTER_SIGNING_KEY}
       # Ingress and our own containers live in the cluster network; only they may set X-Forwarded-For.

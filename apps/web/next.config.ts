@@ -6,7 +6,10 @@ import type { NextConfig } from "next";
 const API = process.env.API_INTERNAL_URL ?? "http://api:8000";
 
 // The Content-Security-Policy with a per-request nonce comes from middleware.ts (SEC-12).
+// HSTS: luibui.com and all its subdomains are served only over HTTPS (mittwald, Let's Encrypt);
+// browsers ignore the header on local http.
 const securityHeaders = [
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },

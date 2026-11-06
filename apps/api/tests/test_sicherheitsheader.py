@@ -12,6 +12,7 @@ def test_every_answer_has_the_security_headers(api: Api) -> None:
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
     assert r.headers["x-robots-tag"] == "noindex, nofollow"
     assert r.headers["content-security-policy"].startswith("default-src 'none'")
     assert "no-store" not in r.headers.get("cache-control", "")

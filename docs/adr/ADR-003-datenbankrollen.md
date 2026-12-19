@@ -58,3 +58,6 @@ Audit-Log erreicht der Worker nicht.
 - **Frage an Len:** Der Stack veröffentlicht `5432:5432/tcp` am postgres-Container. Ist der Port
   bei mittwald nur im Projekt erreichbar oder von außen? Falls nur im Projekt nötig: Eintrag
   entfernen bzw. auf das Projektnetz beschränken.
+  **Erledigt 19.12.2026:** Eintrag entfernt. Gebraucht hat ihn nichts (api, worker, ops verbinden sich
+  über `postgres:5432` im Stack, der Backup-Lauf läuft in `ops`). Von außen war der Port bei mittwald
+  ohnehin zu (für emuchat am 06.11.2026 geprüft, nur 443 offen).

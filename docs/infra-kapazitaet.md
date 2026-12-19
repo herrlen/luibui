@@ -14,7 +14,7 @@ Fortgeschrieben nach jedem Deploy (CLAUDE.md, Abschnitt Infrastruktur).
 
 | Container | ID | Limit RAM | Limit CPU | Port |
 |---|---|---|---|---|
-| postgres | `c-s7jsux` | 768m | – | 5432 (nur im Projekt) |
+| postgres | `c-s7jsux` | 768m | – | – (nur als `postgres:5432` im Stack) |
 | api | `c-due8b4` | 512m | – | 8000 |
 | worker | `c-w7jjv1` | 1536m | 1.5 | – |
 | web | `c-k9k9jp` | 384m | – | 3000 |

@@ -31,8 +31,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - luibui-pgdata:/var/lib/postgresql/data
-    ports:
-      - "5432:5432/tcp"
+    # No `ports`: api, worker and ops reach it as postgres:5432 inside the stack. Publishing 5432 was never
+    # needed (ADR-003 question; on mittwald such ports are closed from outside, checked for emuchat 06.11.2026).
     restartPolicy: unless-stopped
     deploy:
       resources:

@@ -8,6 +8,7 @@ its Ed25519 key. Versions never change afterwards (database trigger); they can o
 """
 
 import base64
+import codecs
 import hashlib
 import io
 import json
@@ -533,13 +534,26 @@ _README = ("readme.md", "readme", "readme.txt", "readme.rst", "skill.md")
 
 
 def _readme(archiv: bytes) -> tuple[str | None, str | None]:
+    """README for the public page: decompresses at most MAX_README bytes.
+
+    ``zf.read()`` would inflate the whole entry before cutting it – a README that packs
+    to a few KB but inflates to hundreds of MB would fill the API container on every
+    page view. ``zf.open().read(n)`` streams and stops after n bytes.
+    """
     with zipfile.ZipFile(io.BytesIO(archiv)) as zf:
         namen = {n.lower(): n for n in zf.namelist() if "/" not in n}
         for kandidat in _README:
             if kandidat in namen:
-                roh = zf.read(namen[kandidat])[:MAX_README]
                 try:
-                    return roh.decode("utf-8"), namen[kandidat]
+                    with zf.open(namen[kandidat]) as f:
+                        roh = f.read(MAX_README)
+                except (RuntimeError, NotImplementedError, zipfile.BadZipFile, OSError):
+                    # encrypted, unknown compression or broken entry: no README, no 500
+                    return None, namen[kandidat]
+                # A cut at MAX_README may split a multi-byte character: drop the incomplete
+                # tail instead of discarding the whole README; invalid UTF-8 inside still fails.
+                try:
+                    return codecs.getincrementaldecoder("utf-8")().decode(roh), namen[kandidat]
                 except UnicodeDecodeError:
                     return None, namen[kandidat]
     return None, None

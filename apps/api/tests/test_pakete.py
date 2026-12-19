@@ -335,3 +335,49 @@ def test_git_projects_show_files_and_publish_with_their_commit(
     detail = api.client().get("/api/v1/register/pakete/anna-tools/wetter/1.0.0").json()
     assert detail["herkunft"]["status"] == "uebereinstimmend"
     assert r.json()["herkunft"]["status"] == "uebereinstimmend"
+
+
+def _zip_mit(name: str, inhalt: bytes) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(name, inhalt)
+    return buf.getvalue()
+
+
+def test_readme_entpackt_hoechstens_max_readme() -> None:
+    """A README that inflates to 200 MB must not be inflated whole (memory DoS)."""
+    import tracemalloc
+
+    from luibui_api.routes.pakete import MAX_README, _readme
+
+    archiv = _zip_mit("README.md", b"a" * (200 * 1024 * 1024))
+    assert len(archiv) < 1024 * 1024
+    tracemalloc.start()
+    text_, datei = _readme(archiv)
+    _, spitze = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert datei == "README.md"
+    assert text_ is not None and len(text_) == MAX_README
+    assert spitze < 8 * 1024 * 1024
+
+
+def test_readme_kuerzt_nicht_mitten_im_zeichen() -> None:
+    from luibui_api.routes.pakete import MAX_README, _readme
+
+    # "ä" is two bytes; the cut at MAX_README falls inside the last one
+    inhalt = b"x" * (MAX_README - 1) + "ä".encode() * 10
+    text_, _ = _readme(_zip_mit("README.md", inhalt))
+    assert text_ == "x" * (MAX_README - 1)
+
+
+def test_readme_ungueltiges_utf8_und_kaputter_eintrag() -> None:
+    from luibui_api.routes.pakete import _readme
+
+    assert _readme(_zip_mit("README.md", b"ok \xff\xfe kaputt")) == (None, "README.md")
+    assert _readme(_zip_mit("docs/README.md", b"nur oben zaehlt")) == (None, None)
+    # Entry marked as encrypted (flag bit 0): zipfile refuses without a password
+    roh = bytearray(_zip_mit("README.md", b"geheim"))
+    for sig, off in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        i = roh.find(sig)
+        roh[i + off] |= 0x01
+    assert _readme(bytes(roh)) == (None, "README.md")
